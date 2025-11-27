@@ -3,23 +3,35 @@ import { IEntityManager } from '../ecs/IEntityManager';
 import { InputManager } from '../InputManager';
 import { MotionComponent } from '../components/MotionComponent';
 import { Constants } from '../Constants';
+import { WeaponComponent } from '../components/WeaponComponent';
+import { BulletComponent } from '../components/BulletComponent';
+import { TransformComponent } from '../components/TransformComponent';
+import { SpriteComponent } from '../systems/RenderSystem';
+import { ColliderComponent } from '../components/ColliderComponent';
+import * as PIXI from 'pixi.js';
 
 export class PlayerControlSystem extends System {
     private inputManager: InputManager;
+    private worldContainer: PIXI.Container;
 
-    constructor(entityManager: IEntityManager, inputManager: InputManager) {
+    constructor(entityManager: IEntityManager, inputManager: InputManager, worldContainer: PIXI.Container) {
         super(entityManager);
         this.inputManager = inputManager;
+        this.worldContainer = worldContainer;
     }
 
-    public update(_delta: number): void {
+    public update(delta: number): void {
         const entities = this.entityManager.getAllEntities();
 
         for (const entity of entities) {
             if (entity.hasComponent('playerControl')) {
                 const motion = entity.getComponent<MotionComponent>('motion');
+                const weapon = entity.getComponent<WeaponComponent>('weapon');
+                const transform = entity.getComponent<TransformComponent>('transform');
+                const spriteComp = entity.getComponent<SpriteComponent>('sprite');
 
                 if (motion) {
+                    // ... Movement Logic ...
                     let ax = 0;
                     let ay = 0;
 
@@ -28,7 +40,6 @@ export class PlayerControlSystem extends System {
                     if (this.inputManager.isKeyDown('a') || this.inputManager.isKeyDown('ArrowLeft')) ax = -1;
                     if (this.inputManager.isKeyDown('d') || this.inputManager.isKeyDown('ArrowRight')) ax = 1;
 
-                    // Normalize diagonal movement
                     if (ax !== 0 && ay !== 0) {
                         const length = Math.sqrt(ax * ax + ay * ay);
                         ax /= length;
@@ -38,25 +49,15 @@ export class PlayerControlSystem extends System {
                     motion.velocityX += ax * Constants.ACCELERATION;
                     motion.velocityY += ay * Constants.ACCELERATION;
 
-                    // --- Rotation Logic ---
-                    const transform = entity.getComponent<any>('transform');
-                    const spriteComp = entity.getComponent<any>('sprite');
-
+                    // ... Rotation Logic ...
                     if (transform && spriteComp) {
-                        // 1. Body Rotation (Face Movement)
-                        // Only update if moving significantly
+                        // 1. Body Rotation
                         if (Math.abs(motion.velocityX) > 0.1 || Math.abs(motion.velocityY) > 0.1) {
                             const movementAngle = Math.atan2(motion.velocityY, motion.velocityX);
-                            // Add PI/2 because sprite points UP (-Y), but 0 rad is RIGHT (+X)
                             transform.rotation = movementAngle + Math.PI / 2;
                         }
 
-                        // 2. Gun Rotation (Face Mouse)
-                        // Gun is a child of the container (which is rotated by transform.rotation).
-                        // We need Gun Global Angle = Mouse Angle.
-                        // Container Angle = transform.rotation.
-                        // Gun Local Angle = Mouse Angle - Container Angle.
-
+                        // 2. Gun Rotation
                         const mousePos = this.inputManager.getMousePosition();
                         const screenCenterX = window.innerWidth / 2;
                         const screenCenterY = window.innerHeight / 2;
@@ -64,18 +65,51 @@ export class PlayerControlSystem extends System {
                         const dy = mousePos.y - screenCenterY;
                         const mouseAngle = Math.atan2(dy, dx);
 
-                        // Find the gun child
-                        const container = spriteComp.sprite;
+                        const container = spriteComp.sprite as PIXI.Container;
                         const gun = container.children.find((c: any) => c.label === 'gun');
 
                         if (gun) {
-                            // Target Global Angle for Gun: Mouse Angle + PI/2 (since gun drawn pointing UP)
                             const targetGlobalAngle = mouseAngle + Math.PI / 2;
                             gun.rotation = targetGlobalAngle - transform.rotation;
+                        }
+
+                        // ... Shooting Logic ...
+                        if (weapon && this.inputManager.isMouseButtonDown(0)) { // Left Click
+                            const now = Date.now();
+                            if (now - weapon.lastFired >= weapon.cooldown && weapon.ammo > 0) {
+                                this.fireBullet(entity.id, transform, mouseAngle, weapon);
+                                weapon.lastFired = now;
+                                weapon.ammo--;
+                            }
                         }
                     }
                 }
             }
         }
+    }
+
+    private fireBullet(ownerId: string, playerTransform: TransformComponent, angle: number, weapon: WeaponComponent): void {
+        const bullet = this.entityManager.createEntity();
+
+        // Velocity
+        const vx = Math.cos(angle) * weapon.bulletSpeed;
+        const vy = Math.sin(angle) * weapon.bulletSpeed;
+
+        bullet.addComponent(new TransformComponent(playerTransform.x, playerTransform.y, angle + Math.PI / 2));
+        const motion = new MotionComponent(0, 1, weapon.bulletSpeed);
+        motion.friction = 1;
+        motion.velocityX = vx;
+        motion.velocityY = vy;
+        bullet.addComponent(motion);
+
+        bullet.addComponent(new BulletComponent(weapon.damage, ownerId));
+        bullet.addComponent(new ColliderComponent(3, 'bullet'));
+
+        // Graphics
+        const graphics = new PIXI.Graphics();
+        graphics.circle(0, 0, 3);
+        graphics.fill(0xffff00); // Yellow bullet
+        this.worldContainer.addChild(graphics);
+        bullet.addComponent(new SpriteComponent(graphics));
     }
 }

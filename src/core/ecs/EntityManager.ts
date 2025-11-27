@@ -40,4 +40,10 @@ export class EntityManager implements IEntityManager {
             }
         }
     }
+    public removeEntity(id: string): void {
+        const entity = this.entities.get(id);
+        if (entity) {
+            entity.markedForDeletion = true;
+        }
+    }
 }

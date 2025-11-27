@@ -7,4 +7,5 @@ export interface IEntityManager {
     getAllEntities(): Entity[];
     addSystem(system: System): void;
     update(delta: number): void;
+    removeEntity(id: string): void;
 }

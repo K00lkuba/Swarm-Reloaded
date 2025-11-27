@@ -1,14 +1,17 @@
-import './style.css'
+import './style.css';
 import * as PIXI from 'pixi.js';
+import { EntityManager } from './core/ecs/EntityManager';
 import { GameLoop } from './core/GameLoop';
 import { InputManager } from './core/InputManager';
-import { EntityManager } from './core/ecs/EntityManager';
 import { Constants } from './core/Constants';
 
 // Components
 import { TransformComponent } from './core/components/TransformComponent';
 import { MotionComponent } from './core/components/MotionComponent';
 import { PlayerControlComponent } from './core/components/PlayerControlComponent';
+import { WeaponComponent } from './core/components/WeaponComponent';
+import { ColliderComponent } from './core/components/ColliderComponent';
+import { HealthComponent } from './core/components/HealthComponent';
 
 // Systems
 import { RenderSystem, SpriteComponent } from './core/systems/RenderSystem';
@@ -16,6 +19,8 @@ import { CameraSystem } from './core/systems/CameraSystem';
 import { MovementSystem } from './core/systems/MovementSystem';
 import { PlayerControlSystem } from './core/systems/PlayerControlSystem';
 import { SpriteSystem } from './core/systems/SpriteSystem';
+import { EnemySystem } from './core/systems/EnemySystem';
+import { CollisionSystem } from './core/systems/CollisionSystem';
 
 console.log('Swarm Reload initializing...');
 
@@ -32,16 +37,46 @@ async function init() {
 
     document.getElementById('app')?.appendChild(app.canvas);
 
+    // --- UI Overlay ---
+    const uiLayer = document.getElementById('ui-layer');
+    if (uiLayer) {
+        const ammoCounter = document.createElement('div');
+        ammoCounter.id = 'ammo-counter';
+        ammoCounter.style.position = 'absolute';
+        ammoCounter.style.bottom = '20px';
+        ammoCounter.style.right = '20px';
+        ammoCounter.style.color = 'white';
+        ammoCounter.style.fontSize = '24px';
+        ammoCounter.style.fontFamily = 'Arial, sans-serif';
+        ammoCounter.innerText = 'Ammo: 20';
+        uiLayer.appendChild(ammoCounter);
+
+        const healthCounter = document.createElement('div');
+        healthCounter.id = 'health-counter';
+        healthCounter.style.position = 'absolute';
+        healthCounter.style.bottom = '50px'; // Stack above ammo
+        healthCounter.style.right = '20px';
+        healthCounter.style.color = 'red';
+        healthCounter.style.fontSize = '24px';
+        healthCounter.style.fontFamily = 'Arial, sans-serif';
+        healthCounter.innerText = 'Health: 100';
+        uiLayer.appendChild(healthCounter);
+    }
+
     // --- Initialize Systems ---
     const renderSystem = new RenderSystem(entityManager, app);
     const cameraSystem = new CameraSystem(entityManager, renderSystem.getWorldContainer(), app);
     const movementSystem = new MovementSystem(entityManager);
-    const playerControlSystem = new PlayerControlSystem(entityManager, inputManager);
+    const playerControlSystem = new PlayerControlSystem(entityManager, inputManager, renderSystem.getWorldContainer());
     const spriteSystem = new SpriteSystem(entityManager);
+    const enemySystem = new EnemySystem(entityManager, app, renderSystem.getWorldContainer());
+    const collisionSystem = new CollisionSystem(entityManager);
 
     entityManager.addSystem(playerControlSystem);
     entityManager.addSystem(movementSystem);
     entityManager.addSystem(spriteSystem);
+    entityManager.addSystem(enemySystem);
+    entityManager.addSystem(collisionSystem);
     entityManager.addSystem(cameraSystem);
     entityManager.addSystem(renderSystem);
 
@@ -81,7 +116,16 @@ async function init() {
     // 3. Control
     player.addComponent(new PlayerControlComponent());
 
-    // 4. Sprite (Player Container with Body and Gun)
+    // 4. Weapon
+    player.addComponent(new WeaponComponent(20, 15, 10, 150));
+
+    // 5. Collider
+    player.addComponent(new ColliderComponent(15, 'player'));
+
+    // 6. Health
+    player.addComponent(new HealthComponent(100));
+
+    // 7. Sprite (Player Container with Body and Gun)
     const playerContainer = new PIXI.Container();
 
     // Body (Green Triangle)
@@ -107,11 +151,23 @@ async function init() {
 
     player.addComponent(new SpriteComponent(playerContainer));
 
-    // 5. Camera Target
+    // 8. Camera Target
     cameraSystem.setTarget(player.id);
 
     // --- Start Loop ---
-    gameLoop.addSystem((delta) => entityManager.update(delta));
+    gameLoop.addSystem((delta: number) => {
+        entityManager.update(delta);
+
+        // Update Ammo UI (Simple polling)
+        const weapon = player.getComponent<WeaponComponent>('weapon');
+        if (weapon) {
+            const ammoEl = document.getElementById('ammo-counter');
+            if (ammoEl) {
+                ammoEl.innerText = `Ammo: ${weapon.ammo}`;
+            }
+        }
+    });
+
     gameLoop.start();
 }
 
