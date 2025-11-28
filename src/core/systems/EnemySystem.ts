@@ -6,27 +6,25 @@ import { EnemyComponent } from '../components/EnemyComponent';
 import { SpriteComponent } from '../systems/RenderSystem';
 import { ColliderComponent } from '../components/ColliderComponent';
 import { HealthComponent } from '../components/HealthComponent';
+import { WeaponComponent } from '../components/WeaponComponent';
+import { BulletComponent } from '../components/BulletComponent';
 import * as PIXI from 'pixi.js';
 
 export class EnemySystem extends System {
-    private app: PIXI.Application;
     private worldContainer: PIXI.Container;
     private spawnTimer: number = 0;
 
     constructor(entityManager: IEntityManager, app: PIXI.Application, worldContainer: PIXI.Container) {
         super(entityManager);
-        this.app = app;
         this.worldContainer = worldContainer;
     }
 
     public update(delta: number): void {
         // --- Spawning Logic ---
-        this.spawnTimer += delta * 1000; // delta is in frames (approx 16ms if 60fps? No, delta is 1.0 at 60fps usually in Pixi ticker)
-        // Actually, Ticker.deltaTime is 1.0 at 60fps.
-        // So 120 frames is approx 2 seconds.
+        this.spawnTimer += delta; // delta is frames (1.0 = 1 frame at 60fps)
 
-        if (this.spawnTimer >= 120) {
-            this.spawnEnemy();
+        if (this.spawnTimer >= 60) { // Check every ~1 second (60 frames)
+            this.checkSpawn();
             this.spawnTimer = 0;
         }
 
@@ -43,6 +41,7 @@ export class EnemySystem extends System {
             const transform = enemy.getComponent<TransformComponent>('transform');
             const motion = enemy.getComponent<MotionComponent>('motion');
             const enemyComp = enemy.getComponent<EnemyComponent>('enemy');
+            const weapon = enemy.getComponent<WeaponComponent>('weapon');
 
             if (transform && motion && enemyComp) {
                 // Move towards player
@@ -51,52 +50,108 @@ export class EnemySystem extends System {
                 const distance = Math.sqrt(dx * dx + dy * dy);
 
                 if (distance > 0) {
-                    motion.velocityX = (dx / distance) * enemyComp.speed;
-                    motion.velocityY = (dy / distance) * enemyComp.speed;
+                    let shouldMove = true;
+                    // Grunt logic: stop if close enough
+                    if (enemyComp.type === 'grunt' && distance < 300) {
+                        shouldMove = false;
+                    }
+
+                    if (shouldMove) {
+                        motion.velocityX = (dx / distance) * enemyComp.speed;
+                        motion.velocityY = (dy / distance) * enemyComp.speed;
+                    } else {
+                        motion.velocityX = 0;
+                        motion.velocityY = 0;
+                    }
 
                     // Rotate to face player
                     transform.rotation = Math.atan2(dy, dx) + Math.PI / 2;
+
+                    // Shooting Logic
+                    if (weapon) {
+                        weapon.lastFired += delta * 16.66; // Approx ms per frame at 60fps
+                        if (weapon.lastFired >= weapon.cooldown && distance < 500) { // Shoot if in range
+                            this.fireBullet(transform, weapon, dx, dy, distance);
+                            weapon.lastFired = 0;
+                        }
+                    }
                 }
             }
         }
     }
 
-    private spawnEnemy(): void {
+    private checkSpawn(): void {
+        // Probabilities per second
+        if (Math.random() < 0.5) this.spawnEnemy('swarmer');
+        if (Math.random() < 0.2) this.spawnEnemy('grunt');
+        if (Math.random() < 0.1) this.spawnEnemy('tank');
+    }
+
+    private fireBullet(transform: TransformComponent, weapon: WeaponComponent, dx: number, dy: number, distance: number): void {
+        const bullet = this.entityManager.createEntity();
+
+        // Normalize direction
+        const dirX = dx / distance;
+        const dirY = dy / distance;
+
+        // Velocity
+        const vx = dirX * weapon.bulletSpeed;
+        const vy = dirY * weapon.bulletSpeed;
+
+        bullet.addComponent(new TransformComponent(transform.x, transform.y));
+        // Friction 1 to keep constant speed
+        const motion = new MotionComponent(0, 1, 1000);
+        motion.velocityX = vx;
+        motion.velocityY = vy;
+        bullet.addComponent(motion);
+
+        bullet.addComponent(new BulletComponent(weapon.damage, 'enemy'));
+        bullet.addComponent(new ColliderComponent(5, 'enemy_bullet'));
+
+        // Graphics
+        const graphics = new PIXI.Graphics();
+        graphics.circle(0, 0, 5);
+        graphics.fill(0xff0000); // Red
+        this.worldContainer.addChild(graphics);
+        bullet.addComponent(new SpriteComponent(graphics));
+    }
+
+    private spawnEnemy(type: 'swarmer' | 'tank' | 'grunt'): void {
+        const player = this.entityManager.getAllEntities().find(e => e.hasComponent('playerControl'));
+        if (!player) return;
+        const pTransform = player.getComponent<TransformComponent>('transform');
+        if (!pTransform) return;
+
         const enemy = this.entityManager.createEntity();
 
-        // Random position around the player (or just random on screen for now)
-        const x = (Math.random() - 0.5) * 2000;
-        const y = (Math.random() - 0.5) * 2000;
+        // Spawn off-screen
+        // Screen diagonal is approx 1500 for 1280x720. Radius 900 is safe.
+        const angle = Math.random() * Math.PI * 2;
+        const distance = 900 + Math.random() * 200; // 900-1100 units away
+        const x = pTransform.x + Math.cos(angle) * distance;
+        const y = pTransform.y + Math.sin(angle) * distance;
 
-        // Random Type
-        const rand = Math.random();
-        let type: 'swarmer' | 'tank' | 'grunt' = 'grunt';
-        let speed = 100;
+        let speed = 3;
         let health = 20;
         let damage = 10;
         let radius = 10;
-        let color = 0xff00ff; // Purple (Grunt)
+        let color = 0xff00ff;
 
-        if (rand < 0.2) {
-            // Tank (20% chance)
-            type = 'tank';
-            speed = 50;
+        if (type === 'tank') {
+            speed = 1.5;
             health = 100;
             damage = 20;
             radius = 20;
             color = 0x0000ff; // Blue
-        } else if (rand < 0.6) {
-            // Swarmer (40% chance)
-            type = 'swarmer';
-            speed = 200;
+        } else if (type === 'swarmer') {
+            speed = 6;
             health = 10;
             damage = 5;
             radius = 8;
             color = 0xffa500; // Orange
         } else {
-            // Grunt (40% chance)
-            type = 'grunt';
-            speed = 100;
+            // Grunt
+            speed = 3;
             health = 30;
             damage = 10;
             radius = 12;
@@ -108,6 +163,10 @@ export class EnemySystem extends System {
         enemy.addComponent(new EnemyComponent(type, health, damage, speed));
         enemy.addComponent(new ColliderComponent(radius, 'enemy'));
         enemy.addComponent(new HealthComponent(health));
+
+        if (type === 'grunt') {
+            enemy.addComponent(new WeaponComponent(100, 5, 5, 2000));
+        }
 
         // Graphics
         const graphics = new PIXI.Graphics();

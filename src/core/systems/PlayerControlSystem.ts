@@ -103,7 +103,7 @@ export class PlayerControlSystem extends System {
         bullet.addComponent(motion);
 
         bullet.addComponent(new BulletComponent(weapon.damage, ownerId));
-        bullet.addComponent(new ColliderComponent(3, 'bullet'));
+        bullet.addComponent(new ColliderComponent(3, 'player_bullet'));
 
         // Graphics
         const graphics = new PIXI.Graphics();
