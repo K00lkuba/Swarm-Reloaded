@@ -89,27 +89,44 @@ export class PlayerControlSystem extends System {
     }
 
     private fireBullet(ownerId: string, playerTransform: TransformComponent, angle: number, weapon: WeaponComponent): void {
-        const bullet = this.entityManager.createEntity();
+        const count = weapon.parallelShots;
+        const spacing = 10; // Distance between parallel shots
 
-        // Velocity
-        const vx = Math.cos(angle) * weapon.bulletSpeed;
-        const vy = Math.sin(angle) * weapon.bulletSpeed;
+        // Calculate perpendicular vector for offset
+        const perpX = Math.cos(angle + Math.PI / 2);
+        const perpY = Math.sin(angle + Math.PI / 2);
 
-        bullet.addComponent(new TransformComponent(playerTransform.x, playerTransform.y, angle + Math.PI / 2));
-        const motion = new MotionComponent(0, 1, weapon.bulletSpeed);
-        motion.friction = 1;
-        motion.velocityX = vx;
-        motion.velocityY = vy;
-        bullet.addComponent(motion);
+        for (let i = 0; i < count; i++) {
+            const bullet = this.entityManager.createEntity();
 
-        bullet.addComponent(new BulletComponent(weapon.damage, ownerId));
-        bullet.addComponent(new ColliderComponent(3, 'player_bullet'));
+            // Calculate offset: centers the shots around the player
+            // i=0, count=1 -> offset = 0
+            // i=0, count=2 -> offset = -0.5 * spacing
+            // i=1, count=2 -> offset = 0.5 * spacing
+            const offsetMultiplier = i - (count - 1) / 2;
+            const offsetX = perpX * offsetMultiplier * spacing;
+            const offsetY = perpY * offsetMultiplier * spacing;
 
-        // Graphics
-        const graphics = new PIXI.Graphics();
-        graphics.circle(0, 0, 3);
-        graphics.fill(0xffff00); // Yellow bullet
-        this.worldContainer.addChild(graphics);
-        bullet.addComponent(new SpriteComponent(graphics));
+            // Velocity
+            const vx = Math.cos(angle) * weapon.bulletSpeed;
+            const vy = Math.sin(angle) * weapon.bulletSpeed;
+
+            bullet.addComponent(new TransformComponent(playerTransform.x + offsetX, playerTransform.y + offsetY, angle + Math.PI / 2));
+            const motion = new MotionComponent(0, 1, weapon.bulletSpeed);
+            motion.friction = 1;
+            motion.velocityX = vx;
+            motion.velocityY = vy;
+            bullet.addComponent(motion);
+
+            bullet.addComponent(new BulletComponent(5, ownerId));
+            bullet.addComponent(new ColliderComponent(3, 'player_bullet'));
+
+            // Graphics
+            const graphics = new PIXI.Graphics();
+            graphics.circle(0, 0, 3);
+            graphics.fill(0xffff00); // Yellow bullet
+            this.worldContainer.addChild(graphics);
+            bullet.addComponent(new SpriteComponent(graphics));
+        }
     }
 }

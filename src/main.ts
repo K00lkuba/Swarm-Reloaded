@@ -4,6 +4,7 @@ import { EntityManager } from './core/ecs/EntityManager';
 import { GameLoop } from './core/GameLoop';
 import { InputManager } from './core/InputManager';
 import { Constants } from './core/Constants';
+import { UpgradeManager } from './core/UpgradeManager';
 
 // Components
 import { TransformComponent } from './core/components/TransformComponent';
@@ -12,6 +13,7 @@ import { PlayerControlComponent } from './core/components/PlayerControlComponent
 import { WeaponComponent } from './core/components/WeaponComponent';
 import { ColliderComponent } from './core/components/ColliderComponent';
 import { HealthComponent } from './core/components/HealthComponent';
+import { ExperienceComponent } from './core/components/ExperienceComponent';
 
 // Systems
 import { RenderSystem, SpriteComponent } from './core/systems/RenderSystem';
@@ -28,6 +30,7 @@ const app = new PIXI.Application();
 const entityManager = new EntityManager();
 const inputManager = new InputManager();
 const gameLoop = new GameLoop(app);
+const upgradeManager = new UpgradeManager();
 
 async function init() {
     await app.init({
@@ -70,7 +73,7 @@ async function init() {
     const playerControlSystem = new PlayerControlSystem(entityManager, inputManager, renderSystem.getWorldContainer());
     const spriteSystem = new SpriteSystem(entityManager);
     const enemySystem = new EnemySystem(entityManager, app, renderSystem.getWorldContainer());
-    const collisionSystem = new CollisionSystem(entityManager);
+    const collisionSystem = new CollisionSystem(entityManager, renderSystem.getWorldContainer());
 
     entityManager.addSystem(playerControlSystem);
     entityManager.addSystem(movementSystem);
@@ -125,7 +128,10 @@ async function init() {
     // 6. Health
     player.addComponent(new HealthComponent(100));
 
-    // 7. Sprite (Player Container with Body and Gun)
+    // 7. Experience
+    player.addComponent(new ExperienceComponent());
+
+    // 8. Sprite (Player Container with Body and Gun)
     const playerContainer = new PIXI.Container();
 
     // Body (Green Triangle)
@@ -151,7 +157,7 @@ async function init() {
 
     player.addComponent(new SpriteComponent(playerContainer));
 
-    // 8. Camera Target
+    // 9. Camera Target
     cameraSystem.setTarget(player.id);
 
     // --- Start Loop ---
@@ -165,6 +171,73 @@ async function init() {
             if (ammoEl) {
                 ammoEl.innerText = `Ammo: ${weapon.ammo}`;
             }
+        }
+
+        // Update Health UI
+        const health = player.getComponent<HealthComponent>('health');
+        if (health) {
+            const healthEl = document.getElementById('health-counter');
+            if (healthEl) {
+                healthEl.innerText = `Health: ${health.current}`;
+            }
+        }
+
+        // Update XP UI
+        const xp = player.getComponent<ExperienceComponent>('experience');
+        if (xp) {
+            const xpFill = document.getElementById('xp-bar-fill');
+            const levelInd = document.getElementById('level-indicator');
+            if (xpFill && levelInd) {
+                const percentage = (xp.currentXP / xp.xpToNextLevel) * 100;
+                xpFill.style.width = `${percentage}%`;
+                levelInd.innerText = `Level ${xp.level}`;
+            }
+        }
+    });
+
+    // Handle Level Up
+    window.addEventListener('levelup', (e: any) => {
+        console.log('Level Up Event Received', e.detail);
+        gameLoop.stop();
+        const levelUpScreen = document.getElementById('level-up-screen');
+        const container = document.getElementById('upgrade-container');
+
+        if (levelUpScreen && container) {
+            levelUpScreen.style.display = 'flex';
+            container.innerHTML = ''; // Clear previous
+
+            const upgrades = upgradeManager.getRandomUpgrades(3);
+            upgrades.forEach(upgrade => {
+                const card = document.createElement('div');
+                card.style.background = '#333';
+                card.style.border = '2px solid #fff';
+                card.style.padding = '20px';
+                card.style.width = '200px';
+                card.style.cursor = 'pointer';
+                card.style.display = 'flex';
+                card.style.flexDirection = 'column';
+                card.style.alignItems = 'center';
+                card.style.gap = '10px';
+                card.style.transition = 'transform 0.2s';
+
+                card.onmouseover = () => card.style.transform = 'scale(1.05)';
+                card.onmouseout = () => card.style.transform = 'scale(1)';
+
+                card.innerHTML = `
+                    <h2 style="color: #00ffff; margin: 0;">${upgrade.name}</h2>
+                    <p style="color: #ccc; text-align: center;">${upgrade.description}</p>
+                    <span style="color: #aaa; font-size: 12px;">${upgrade.rarity.toUpperCase()}</span>
+                `;
+
+                card.onclick = () => {
+                    upgradeManager.getUpgrade(upgrade.id)?.apply(player);
+                    console.log(`Applied upgrade: ${upgrade.name}`);
+                    levelUpScreen.style.display = 'none';
+                    gameLoop.start();
+                };
+
+                container.appendChild(card);
+            });
         }
     });
 

@@ -81,8 +81,29 @@ export class EnemySystem extends System {
     }
 
     private checkSpawn(): void {
+        const player = this.entityManager.getAllEntities().find(e => e.hasComponent('playerControl'));
+        if (!player) return;
+        const pTransform = player.getComponent<TransformComponent>('transform');
+        if (!pTransform) return;
+
         // Probabilities per second
-        if (Math.random() < 0.5) this.spawnEnemy('swarmer');
+
+        // Swarmers: Pack of 5 (50% chance for a pack)
+        if (Math.random() < 0.5) {
+            // Pick a center for the pack
+            const angle = Math.random() * Math.PI * 2;
+            const distance = 900 + Math.random() * 200;
+            const centerX = pTransform.x + Math.cos(angle) * distance;
+            const centerY = pTransform.y + Math.sin(angle) * distance;
+
+            for (let i = 0; i < 5; i++) {
+                // Offset each swarmer slightly
+                const offsetX = (Math.random() - 0.5) * 60;
+                const offsetY = (Math.random() - 0.5) * 60;
+                this.spawnEnemy('swarmer', centerX + offsetX, centerY + offsetY);
+            }
+        }
+
         if (Math.random() < 0.2) this.spawnEnemy('grunt');
         if (Math.random() < 0.1) this.spawnEnemy('tank');
     }
@@ -98,7 +119,9 @@ export class EnemySystem extends System {
         const vx = dirX * weapon.bulletSpeed;
         const vy = dirY * weapon.bulletSpeed;
 
-        bullet.addComponent(new TransformComponent(transform.x, transform.y));
+        // Spawn offset to prevent hitting self (Radius 12 + Bullet Radius 5 + Safety)
+        const offset = 25;
+        bullet.addComponent(new TransformComponent(transform.x + dirX * offset, transform.y + dirY * offset));
         // Friction 1 to keep constant speed
         const motion = new MotionComponent(0, 1, 1000);
         motion.velocityX = vx;
@@ -110,26 +133,30 @@ export class EnemySystem extends System {
 
         // Graphics
         const graphics = new PIXI.Graphics();
-        graphics.circle(0, 0, 5);
-        graphics.fill(0xff0000); // Red
+        graphics.rect(-5, -5, 10, 10); // Square
+        graphics.fill(0xff00ff); // Pink
         this.worldContainer.addChild(graphics);
         bullet.addComponent(new SpriteComponent(graphics));
     }
 
-    private spawnEnemy(type: 'swarmer' | 'tank' | 'grunt'): void {
-        const player = this.entityManager.getAllEntities().find(e => e.hasComponent('playerControl'));
-        if (!player) return;
-        const pTransform = player.getComponent<TransformComponent>('transform');
-        if (!pTransform) return;
+    private spawnEnemy(type: 'swarmer' | 'tank' | 'grunt', spawnX?: number, spawnY?: number): void {
+        let x = spawnX;
+        let y = spawnY;
+
+        if (x === undefined || y === undefined) {
+            const player = this.entityManager.getAllEntities().find(e => e.hasComponent('playerControl'));
+            if (!player) return;
+            const pTransform = player.getComponent<TransformComponent>('transform');
+            if (!pTransform) return;
+
+            // Spawn off-screen
+            const angle = Math.random() * Math.PI * 2;
+            const distance = 900 + Math.random() * 200; // 900-1100 units away
+            x = pTransform.x + Math.cos(angle) * distance;
+            y = pTransform.y + Math.sin(angle) * distance;
+        }
 
         const enemy = this.entityManager.createEntity();
-
-        // Spawn off-screen
-        // Screen diagonal is approx 1500 for 1280x720. Radius 900 is safe.
-        const angle = Math.random() * Math.PI * 2;
-        const distance = 900 + Math.random() * 200; // 900-1100 units away
-        const x = pTransform.x + Math.cos(angle) * distance;
-        const y = pTransform.y + Math.sin(angle) * distance;
 
         let speed = 3;
         let health = 20;
@@ -139,27 +166,27 @@ export class EnemySystem extends System {
 
         if (type === 'tank') {
             speed = 1.5;
-            health = 100;
+            health = 25;
             damage = 20;
             radius = 20;
             color = 0x0000ff; // Blue
         } else if (type === 'swarmer') {
-            speed = 6;
-            health = 10;
+            speed = 4; // Slower (was 8)
+            health = 1;
             damage = 5;
             radius = 8;
             color = 0xffa500; // Orange
         } else {
             // Grunt
             speed = 3;
-            health = 30;
+            health = 5;
             damage = 10;
             radius = 12;
             color = 0xff00ff; // Purple
         }
 
         enemy.addComponent(new TransformComponent(x, y));
-        enemy.addComponent(new MotionComponent(0, 0, 200));
+        enemy.addComponent(new MotionComponent(0, 1, 200)); // Friction 1
         enemy.addComponent(new EnemyComponent(type, health, damage, speed));
         enemy.addComponent(new ColliderComponent(radius, 'enemy'));
         enemy.addComponent(new HealthComponent(health));

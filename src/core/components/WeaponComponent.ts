@@ -8,6 +8,7 @@ export class WeaponComponent implements Component {
     damage: number;
     cooldown: number; // in milliseconds
     lastFired: number;
+    parallelShots: number;
 
     constructor(maxAmmo: number = 20, bulletSpeed: number = 15, damage: number = 10, cooldown: number = 200) {
         this.maxAmmo = maxAmmo;
@@ -16,5 +17,6 @@ export class WeaponComponent implements Component {
         this.damage = damage;
         this.cooldown = cooldown;
         this.lastFired = 0;
+        this.parallelShots = 1;
     }
 }

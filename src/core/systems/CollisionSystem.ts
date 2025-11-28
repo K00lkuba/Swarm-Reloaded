@@ -1,4 +1,5 @@
 import { System } from '../ecs/System';
+import { IEntityManager } from '../ecs/IEntityManager';
 import { TransformComponent } from '../components/TransformComponent';
 import { ColliderComponent } from '../components/ColliderComponent';
 import { SpriteComponent } from '../systems/RenderSystem';
@@ -6,15 +7,28 @@ import { HealthComponent } from '../components/HealthComponent';
 import { BulletComponent } from '../components/BulletComponent';
 import { EnemyComponent } from '../components/EnemyComponent';
 import { PlayerControlComponent } from '../components/PlayerControlComponent';
+import { AmmoDropComponent } from '../components/AmmoDropComponent';
+import { WeaponComponent } from '../components/WeaponComponent';
+import { ExperienceComponent } from '../components/ExperienceComponent';
+import { XPDropComponent } from '../components/XPDropComponent';
 import * as PIXI from 'pixi.js';
 
 export class CollisionSystem extends System {
+    private worldContainer: PIXI.Container;
+
+    constructor(entityManager: IEntityManager, worldContainer: PIXI.Container) {
+        super(entityManager);
+        this.worldContainer = worldContainer;
+    }
+
     public update(delta: number): void {
         const entities = this.entityManager.getAllEntities();
 
         const bullets = entities.filter(e => e.hasComponent('bullet'));
         const enemies = entities.filter(e => e.hasComponent('enemy'));
         const players = entities.filter(e => e.hasComponent('playerControl'));
+        const ammoDrops = entities.filter(e => e.hasComponent('ammoDrop'));
+        const xpDrops = entities.filter(e => e.hasComponent('xpDrop'));
 
         // Bullet vs Enemy
         for (const bullet of bullets) {
@@ -24,25 +38,32 @@ export class CollisionSystem extends System {
 
             if (!bTransform || !bCollider || !bComp) continue;
 
-            // Assuming player bullets have ownerId that is NOT 'enemy'
-            // If we have enemy bullets later, we need to check ownerId
-            if (bComp.ownerId !== 'enemy') {
-                for (const enemy of enemies) {
-                    const eTransform = enemy.getComponent<TransformComponent>('transform');
-                    const eCollider = enemy.getComponent<ColliderComponent>('collider');
-                    const eHealth = enemy.getComponent<HealthComponent>('health');
+            // Allow friendly fire
+            for (const enemy of enemies) {
+                const eTransform = enemy.getComponent<TransformComponent>('transform');
+                const eCollider = enemy.getComponent<ColliderComponent>('collider');
+                const eHealth = enemy.getComponent<HealthComponent>('health');
+                const eComp = enemy.getComponent<EnemyComponent>('enemy');
 
-                    if (!eTransform || !eCollider || !eHealth) continue;
+                if (!eTransform || !eCollider || !eHealth) continue;
 
-                    if (this.checkCollision(bTransform, bCollider, eTransform, eCollider)) {
-                        eHealth.current -= bComp.damage;
-                        this.destroyEntity(bullet.id);
+                if (this.checkCollision(bTransform, bCollider, eTransform, eCollider)) {
+                    eHealth.current -= bComp.damage;
+                    this.destroyEntity(bullet.id);
 
-                        if (eHealth.current <= 0) {
-                            this.destroyEntity(enemy.id);
+                    if (eHealth.current <= 0) {
+                        this.spawnAmmoDrop(eTransform.x, eTransform.y);
+                        // Spawn XP based on enemy type
+                        let xpAmount = 10; // Default (Grunt)
+                        if (eComp) {
+                            if (eComp.type === 'swarmer') xpAmount = 5;
+                            if (eComp.type === 'tank') xpAmount = 50;
                         }
-                        break;
+                        this.spawnXPDrop(eTransform.x, eTransform.y, xpAmount);
+
+                        this.destroyEntity(enemy.id);
                     }
+                    break;
                 }
             }
         }
@@ -67,11 +88,139 @@ export class CollisionSystem extends System {
                     this.destroyEntity(enemy.id); // Destroy enemy on impact
 
                     if (pHealth.current <= 0) {
-                        console.log("Game Over");
-                        // TODO: Handle Game Over properly
+                        this.triggerGameOver();
                     }
                 }
             }
+
+            // Bullet vs Player (Enemy Bullets)
+            for (const bullet of bullets) {
+                const bComp = bullet.getComponent<BulletComponent>('bullet');
+                if (bComp && bComp.ownerId === 'enemy') {
+                    const bTransform = bullet.getComponent<TransformComponent>('transform');
+                    const bCollider = bullet.getComponent<ColliderComponent>('collider');
+
+                    if (!bTransform || !bCollider) continue;
+
+                    if (this.checkCollision(pTransform, pCollider, bTransform, bCollider)) {
+                        pHealth.current -= bComp.damage;
+                        this.destroyEntity(bullet.id);
+
+                        if (pHealth.current <= 0) {
+                            this.triggerGameOver();
+                        }
+                    }
+                }
+            }
+
+            // Player vs Ammo Drop
+            for (const ammo of ammoDrops) {
+                const aTransform = ammo.getComponent<TransformComponent>('transform');
+                const aCollider = ammo.getComponent<ColliderComponent>('collider');
+                const aComp = ammo.getComponent<AmmoDropComponent>('ammoDrop');
+
+                if (!aTransform || !aCollider || !aComp) continue;
+
+                if (this.checkCollision(pTransform, pCollider, aTransform, aCollider)) {
+                    const weapon = player.getComponent<WeaponComponent>('weapon');
+                    if (weapon) {
+                        weapon.ammo += aComp.amount;
+                        this.destroyEntity(ammo.id);
+                    }
+                }
+            }
+
+            // Player vs XP Drop
+            for (const xp of xpDrops) {
+                const xTransform = xp.getComponent<TransformComponent>('transform');
+                const xCollider = xp.getComponent<ColliderComponent>('collider');
+                const xComp = xp.getComponent<XPDropComponent>('xpDrop');
+
+                if (!xTransform || !xCollider || !xComp) continue;
+
+                if (this.checkCollision(pTransform, pCollider, xTransform, xCollider)) {
+                    const xpComponent = player.getComponent<ExperienceComponent>('experience');
+                    if (xpComponent) {
+                        const leveledUp = xpComponent.addXP(xComp.amount);
+                        this.destroyEntity(xp.id);
+                        if (leveledUp) {
+                            console.log("Level Up! New Level:", xpComponent.level);
+                            const event = new CustomEvent('levelup', { detail: { level: xpComponent.level } });
+                            window.dispatchEvent(event);
+                        }
+                    }
+                }
+            }
+        }
+
+        // Enemy vs Enemy (Separation)
+        for (let i = 0; i < enemies.length; i++) {
+            for (let j = i + 1; j < enemies.length; j++) {
+                const e1 = enemies[i];
+                const e2 = enemies[j];
+
+                const t1 = e1.getComponent<TransformComponent>('transform');
+                const c1 = e1.getComponent<ColliderComponent>('collider');
+                const t2 = e2.getComponent<TransformComponent>('transform');
+                const c2 = e2.getComponent<ColliderComponent>('collider');
+
+                if (!t1 || !c1 || !t2 || !c2) continue;
+
+                const dx = t1.x - t2.x;
+                const dy = t1.y - t2.y;
+                const distance = Math.sqrt(dx * dx + dy * dy);
+                const minDistance = c1.radius + c2.radius;
+
+                if (distance < minDistance && distance > 0) {
+                    const overlap = minDistance - distance;
+                    const nx = dx / distance;
+                    const ny = dy / distance;
+
+                    // Push apart
+                    const separationForce = 0.5; // Adjust for stiffness
+                    t1.x += nx * overlap * separationForce;
+                    t1.y += ny * overlap * separationForce;
+                    t2.x -= nx * overlap * separationForce;
+                    t2.y -= ny * overlap * separationForce;
+                }
+            }
+        }
+    }
+
+    private spawnAmmoDrop(x: number, y: number): void {
+        if (Math.random() > 0.05) return; // 5% chance
+
+        const drop = this.entityManager.createEntity();
+        drop.addComponent(new TransformComponent(x, y));
+        drop.addComponent(new AmmoDropComponent(10)); // Give 10 ammo
+        drop.addComponent(new ColliderComponent(10, 'player')); // Tag doesn't matter much here, but consistent
+
+        // Graphics
+        const graphics = new PIXI.Graphics();
+        graphics.rect(-5, -5, 10, 10);
+        graphics.fill(0x00ff00); // Green
+        this.worldContainer.addChild(graphics);
+        drop.addComponent(new SpriteComponent(graphics));
+    }
+
+    private spawnXPDrop(x: number, y: number, amount: number): void {
+        const drop = this.entityManager.createEntity();
+        drop.addComponent(new TransformComponent(x, y));
+        drop.addComponent(new XPDropComponent(amount));
+        drop.addComponent(new ColliderComponent(8, 'player')); // Small radius
+
+        // Graphics
+        const graphics = new PIXI.Graphics();
+        graphics.circle(0, 0, 5);
+        graphics.fill(0x0000ff); // Blue XP Orb
+        this.worldContainer.addChild(graphics);
+        drop.addComponent(new SpriteComponent(graphics));
+    }
+
+    private triggerGameOver(): void {
+        const gameOverScreen = document.getElementById('game-over-screen');
+        if (gameOverScreen) {
+            gameOverScreen.style.display = 'flex';
         }
     }
 
