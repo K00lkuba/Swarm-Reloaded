@@ -1,5 +1,5 @@
 # Space Shooter - Master Upgrade List
-*Structure: 5 Categories. Distribution: 5 Common, 4 Rare, 3 Epic, 2 Legendary.*
+*Structure: 5 Categories. Distribution: 5 Common (White), 4 Rare (Green), 3 Epic (Blue), 2 Legendary (Yellow).*
 *Most Base Upgrades have 3 Branching Paths.*
 
 ## 1. Offense (Weaponry)
@@ -82,22 +82,22 @@
         *   **A: Tesla**: Bounces deal full damage.
         *   **B: Static**: Bounced targets are slowed by 30%.
         *   **C: Loop**: Can bounce back to the same target.
-2.  **Freeze Ray**: Bullets slow enemies.
+2.  **Ice Attack (Freeze Ray)**: Bullets slow enemies. Scales with slow/duration.
     *   *Level 1*: 10% Slow for 1s.
     *   *Level 2*: 20% Slow for 1.5s.
     *   *Level 3*: 30% Slow for 2s.
     *   *Branches*:
-        *   **A: Permafrost**: 5th hit on same target freezes them solid for 3s.
-        *   **B: Shatter**: Frozen enemies take +50% damage.
+        *   **A: Deep Freeze**: Evolve to Freeze. Freezes enemy solid for 3s (Interrupts action). Bosses: 50% duration, does not interrupt.
+        *   **B: Shatter**: Frozen/Slowed enemies take +50% damage.
         *   **C: Blizzard**: Slow aura (200 radius) around player.
-3.  **Plasma Burn**: Bullets apply Damage over Time.
+3.  **Fire Attack (Plasma Burn)**: Bullets apply Damage over Time.
     *   *Level 1*: 10 DPS for 3s.
     *   *Level 2*: 20 DPS for 3s.
     *   *Level 3*: 30 DPS for 3s.
     *   *Branches*:
-        *   **A: Meltdown**: DoT stacks infinitely.
-        *   **B: Acid**: Reduces enemy armor by 50%.
-        *   **C: Infection**: If enemy dies with DoT, spreads to nearby enemies.
+        *   **A: Inferno**: Deals % Max Health damage per second (Reduced on bosses).
+        *   **B: Scorched Earth**: Enemies dying with DoT leave a fire zone (20 DPS).
+        *   **C: Wildfire**: If enemy dies with DoT, spreads to nearby enemies.
 
 ### Legendary (2)
 1.  **Orbital Laser**: Periodically blasts nearest enemy.
@@ -326,7 +326,10 @@
 ---
 
 ## 4. Abilities (Active Cooldowns)
-*All abilities have 3 Levels. At Level 3 (Max), you choose 1 of 3 Branches.*
+*   **Mechanics**: Abilities have a Mana Cost and Cooldown.
+*   **Limit**: Player can have 4-6 active abilities.
+*   **Progression**: Start with preset abilities (Hero based) or unlock/choose them.
+*   *All abilities have 3 Levels. At Level 3 (Max), you choose 1 of 3 Branches.*
 
 ### Common (5)
 1.  **Dash**: Quick burst of movement in facing direction.
@@ -337,14 +340,14 @@
         *   **A: Phase Shift**: Invulnerable during dash.
         *   **B: Trailblazer**: Leaves a fire trail (50 DPS).
         *   **C: Momentum**: Next shot after dash deals +100% damage.
-2.  **Shove**: Push enemies away in a circle.
-    *   *Level 1*: Cooldown 8s. Radius 200. Knockback 500.
-    *   *Level 2*: Cooldown 7s. Radius 250. Knockback 600.
-    *   *Level 3*: Cooldown 6s. Radius 300. Knockback 700.
+2.  **Jump & Stomp**: Jump forward and slam down.
+    *   *Level 1*: Cooldown 8s. Mana 20. Damage 100. Stuns for 1s.
+    *   *Level 2*: Cooldown 7s. Mana 20. Damage 150. Stuns for 1.5s.
+    *   *Level 3*: Cooldown 6s. Mana 20. Damage 200. Stuns for 2s.
     *   *Branches*:
-        *   **A: Seismic Wave**: Stuns enemies for 1.5s after push.
-        *   **B: Vortex**: Pulls enemies IN instead of pushing.
-        *   **C: Deflector**: Reflects projectiles in the radius.
+        *   **A: Seismic Wave**: Radius doubled.
+        *   **B: Retreat**: Toggleable to jump backwards instead.
+        *   **C: Crater**: Leaves a slowing zone.
 3.  **Zap**: Single target lightning strike on nearest enemy.
     *   *Level 1*: Cooldown 5s. Damage 50.
     *   *Level 2*: Cooldown 4s. Damage 75.
@@ -449,7 +452,12 @@
 
 ---
 
-## 5. Items (Consumables)
+## 5. Items & Equipment
+*   **Slots**: Like Dungeon Siege (Weapon, Pants, Ring, etc.).
+*   **Type**: All items are Passive (or activate on pickup). No active item slots (actives are Abilities).
+*   **Stash**: Storage for extra items.
+*   **Sets**: Like Torchlight 2. Equip multiple items of a set for bonuses.
+
 ### Common (5)
 1.  **Small Medkit**: restore 25% of max HP.
 2.  **Ammo Box**: +50% Ammo.
@@ -470,3 +478,22 @@
 ### Legendary (2)
 1.  **Extra Life**: Revive on death.
 2.  **Genie Lamp**: Choose 3 of 3 upgrades.
+
+---
+
+## 6. Upgrade Synergies (Combos)
+*   **Unlock Condition**: Having specific upgrades together unlocks a special upgrade.
+*   **Visual**: Border of the upgrade on the screen is **Shiny**.
+*   **Examples**:
+    *   **Frostfire Rounds**: Ice Attack + Fire Attack -> Bullets apply "Frostburn" (DoT + Slow).
+    *   **Thunderstorm**: Chain Lightning + Meteor Shower -> Meteors strike with lightning, stunning area.
+    *   **Rail-Shotgun**: Velocity Coil (Railgun) + Multishot (Shotgun) -> Fires a spread of piercing railgun beams.
+    *   **Juggernaut**: Hull Plating + Shield Gen + Engine Tune -> Size +50%, HP +100%, Speed -20%, crush enemies on contact.
+    *   **Poltergeist**: Invisibility + Intangibility -> You can attack while invisible/phased, but take double damage if hit.
+    *   **Magnetic Field**: Magnet + Repulsor Field -> Pulls items IN, pushes enemies OUT with greater force.
+    *   **Bouncing Betty**: Mines + Chain Lightning -> Mines release chain lightning when triggered.
+    *   **Vampiric Shield**: Life Steal + Shield Gen -> Excess healing charges shield.
+    *   **Ghost Bullets**: Intangibility + High Caliber -> Bullets phase through walls/obstacles.
+    *   **Time Bomb**: Slow Time + Blast Rounds -> Enemies explode when the slow effect ends.
+    *   **Elemental Halo**: Ice + Fire + Earth + Air -> elemental halo.
+*   **Discovery**: Menu shows unlocked combos (Image + Image = Image). Locked combos show as `? + ? = ?`.

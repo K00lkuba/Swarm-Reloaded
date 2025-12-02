@@ -14,6 +14,8 @@ import { WeaponComponent } from './core/components/WeaponComponent';
 import { ColliderComponent } from './core/components/ColliderComponent';
 import { HealthComponent } from './core/components/HealthComponent';
 import { ExperienceComponent } from './core/components/ExperienceComponent';
+import { BackgroundComponent } from './core/components/BackgroundComponent';
+import { ShieldComponent } from './core/components/ShieldComponent';
 
 // Systems
 import { RenderSystem, SpriteComponent } from './core/systems/RenderSystem';
@@ -23,6 +25,9 @@ import { PlayerControlSystem } from './core/systems/PlayerControlSystem';
 import { SpriteSystem } from './core/systems/SpriteSystem';
 import { EnemySystem } from './core/systems/EnemySystem';
 import { CollisionSystem } from './core/systems/CollisionSystem';
+import { BackgroundSystem } from './core/systems/BackgroundSystem';
+import { ShieldSystem } from './core/systems/ShieldSystem';
+import { LootSystem } from './core/systems/LootSystem';
 
 console.log('Swarm Reload initializing...');
 
@@ -64,6 +69,17 @@ async function init() {
         healthCounter.style.fontFamily = 'Arial, sans-serif';
         healthCounter.innerText = 'Health: 100';
         uiLayer.appendChild(healthCounter);
+
+        const shieldCounter = document.createElement('div');
+        shieldCounter.id = 'shield-counter';
+        shieldCounter.style.position = 'absolute';
+        shieldCounter.style.bottom = '80px'; // Stack above health
+        shieldCounter.style.right = '20px';
+        shieldCounter.style.color = 'cyan';
+        shieldCounter.style.fontSize = '24px';
+        shieldCounter.style.fontFamily = 'Arial, sans-serif';
+        shieldCounter.innerText = 'Shield: 0';
+        uiLayer.appendChild(shieldCounter);
     }
 
     // --- Initialize Systems ---
@@ -74,31 +90,35 @@ async function init() {
     const spriteSystem = new SpriteSystem(entityManager);
     const enemySystem = new EnemySystem(entityManager, app, renderSystem.getWorldContainer());
     const collisionSystem = new CollisionSystem(entityManager, renderSystem.getWorldContainer());
+    const backgroundSystem = new BackgroundSystem(entityManager, app, renderSystem.getWorldContainer());
+    const shieldSystem = new ShieldSystem(entityManager);
+    const lootSystem = new LootSystem(entityManager);
 
     entityManager.addSystem(playerControlSystem);
     entityManager.addSystem(movementSystem);
     entityManager.addSystem(spriteSystem);
     entityManager.addSystem(enemySystem);
     entityManager.addSystem(collisionSystem);
+    entityManager.addSystem(shieldSystem);
+    entityManager.addSystem(lootSystem);
     entityManager.addSystem(cameraSystem);
+    entityManager.addSystem(backgroundSystem); // Update background before rendering
     entityManager.addSystem(renderSystem);
 
-    // --- Create Background Grid ---
-    const gridSize = 100;
-    const gridGraphics = new PIXI.Graphics();
-    gridGraphics.strokeStyle = { width: 1, color: 0x333333 };
+    // --- Create Background Entity ---
+    const background = entityManager.createEntity();
+    const bgComponent = new BackgroundComponent(app.screen.width + 200, app.screen.height + 200);
 
-    // Draw a large grid (e.g., 4000x4000) centered roughly at 0,0
-    for (let x = -2000; x <= 2000; x += gridSize) {
-        gridGraphics.moveTo(x, -2000);
-        gridGraphics.lineTo(x, 2000);
-    }
-    for (let y = -2000; y <= 2000; y += gridSize) {
-        gridGraphics.moveTo(-2000, y);
-        gridGraphics.lineTo(2000, y);
-    }
-    gridGraphics.stroke();
-    renderSystem.getWorldContainer().addChild(gridGraphics);
+    // Distant stars (slow, dim)
+    bgComponent.addLayer(200, 0.1, 0x555555);
+
+    // Mid-distance stars
+    bgComponent.addLayer(100, 0.3, 0xAAAAAA);
+
+    // Close stars (faster, bright)
+    bgComponent.addLayer(50, 0.5, 0xFFFFFF);
+
+    background.addComponent(bgComponent);
 
     // --- Create Player ---
     const player = entityManager.createEntity();
@@ -131,7 +151,10 @@ async function init() {
     // 7. Experience
     player.addComponent(new ExperienceComponent());
 
-    // 8. Sprite (Player Container with Body and Gun)
+    // 8. Shield (Start with 0, upgrade to unlock)
+    player.addComponent(new ShieldComponent(0));
+
+    // 9. Sprite (Player Container with Body and Gun)
     const playerContainer = new PIXI.Container();
 
     // Body (Green Triangle)
@@ -178,7 +201,17 @@ async function init() {
         if (health) {
             const healthEl = document.getElementById('health-counter');
             if (healthEl) {
-                healthEl.innerText = `Health: ${health.current}`;
+                healthEl.innerText = `Health: ${Math.ceil(health.current)}/${health.max}`;
+            }
+        }
+
+        // Update Shield UI
+        const shield = player.getComponent<ShieldComponent>('shield');
+        if (shield) {
+            const shieldEl = document.getElementById('shield-counter');
+            if (shieldEl) {
+                shieldEl.innerText = `Shield: ${Math.ceil(shield.current)}/${shield.max}`;
+                shieldEl.style.display = shield.max > 0 ? 'block' : 'none';
             }
         }
 
@@ -198,46 +231,109 @@ async function init() {
     // Handle Level Up
     window.addEventListener('levelup', (e: any) => {
         console.log('Level Up Event Received', e.detail);
-        gameLoop.stop();
-        const levelUpScreen = document.getElementById('level-up-screen');
-        const container = document.getElementById('upgrade-container');
 
-        if (levelUpScreen && container) {
-            levelUpScreen.style.display = 'flex';
-            container.innerHTML = ''; // Clear previous
+        try {
+            const levelUpScreen = document.getElementById('level-up-screen');
+            const container = document.getElementById('upgrade-container');
 
-            const upgrades = upgradeManager.getRandomUpgrades(3);
-            upgrades.forEach(upgrade => {
-                const card = document.createElement('div');
-                card.style.background = '#333';
-                card.style.border = '2px solid #fff';
-                card.style.padding = '20px';
-                card.style.width = '200px';
-                card.style.cursor = 'pointer';
-                card.style.display = 'flex';
-                card.style.flexDirection = 'column';
-                card.style.alignItems = 'center';
-                card.style.gap = '10px';
-                card.style.transition = 'transform 0.2s';
+            if (levelUpScreen && container) {
+                // Generate upgrades first to ensure no errors
+                const upgrades = upgradeManager.getRandomUpgrades(3);
 
-                card.onmouseover = () => card.style.transform = 'scale(1.05)';
-                card.onmouseout = () => card.style.transform = 'scale(1)';
+                container.innerHTML = ''; // Clear previous
 
-                card.innerHTML = `
-                    <h2 style="color: #00ffff; margin: 0;">${upgrade.name}</h2>
-                    <p style="color: #ccc; text-align: center;">${upgrade.description}</p>
-                    <span style="color: #aaa; font-size: 12px;">${upgrade.rarity.toUpperCase()}</span>
-                `;
+                upgrades.forEach(upgrade => {
+                    const card = document.createElement('div');
+                    card.style.background = '#333';
+                    card.style.border = '2px solid #fff';
+                    card.style.padding = '20px';
+                    card.style.width = '200px';
+                    card.style.cursor = 'pointer';
+                    card.style.display = 'flex';
+                    card.style.flexDirection = 'column';
+                    card.style.alignItems = 'center';
+                    card.style.gap = '10px';
+                    card.style.transition = 'transform 0.2s';
 
-                card.onclick = () => {
-                    upgradeManager.getUpgrade(upgrade.id)?.apply(player);
-                    console.log(`Applied upgrade: ${upgrade.name}`);
-                    levelUpScreen.style.display = 'none';
+                    card.onmouseover = () => card.style.transform = 'scale(1.05)';
+                    card.onmouseout = () => card.style.transform = 'scale(1)';
+
+                    card.innerHTML = `
+                        <h2 style="color: #00ffff; margin: 0;">${upgrade.name}</h2>
+                        <p style="color: #ccc; text-align: center;">${upgrade.description}</p>
+                        <span style="color: #aaa; font-size: 12px;">${upgrade.rarity.toUpperCase()}</span>
+                    `;
+
+                    card.onclick = () => {
+                        upgradeManager.getUpgrade(upgrade.id)?.apply(player);
+                        console.log(`Applied upgrade: ${upgrade.name}`);
+                        levelUpScreen.style.display = 'none';
+                        gameLoop.start();
+                    };
+
+                    container.appendChild(card);
+                });
+
+                // Show screen and stop loop only if successful
+                levelUpScreen.style.display = 'flex';
+                // Defer stopping the loop to ensure the current frame finishes and UI renders
+                setTimeout(() => gameLoop.stop(), 0);
+            } else {
+                console.error('Level Up Screen or Container not found!');
+            }
+        } catch (err) {
+            console.error('Error handling level up:', err);
+            // Resume game if error occurs so it doesn't freeze
+            gameLoop.start();
+        }
+    });
+
+    // Handle Stats Menu
+    window.addEventListener('keydown', (e) => {
+        if (e.code === 'Tab' || e.code === 'Escape') {
+            e.preventDefault(); // Prevent default tab/esc behavior
+            const statsMenu = document.getElementById('stats-menu');
+            const statsContent = document.getElementById('stats-content');
+
+            if (statsMenu && statsContent) {
+                if (statsMenu.style.display === 'none') {
+                    // Open Menu
+                    statsMenu.style.display = 'flex';
+                    setTimeout(() => gameLoop.stop(), 0);
+
+                    // Fetch Stats
+                    const health = player.getComponent<HealthComponent>('health');
+                    const motion = player.getComponent<MotionComponent>('motion');
+                    const weapon = player.getComponent<WeaponComponent>('weapon');
+                    const xp = player.getComponent<ExperienceComponent>('experience');
+                    const shield = player.getComponent<ShieldComponent>('shield');
+
+                    // Format Stats
+                    const stats = [
+                        { label: 'Level', value: xp ? xp.level : 'N/A', color: '#ffffff' },
+                        { label: 'Health', value: health ? `${Math.ceil(health.current)}/${health.max}` : 'N/A', color: '#ff0000' },
+                        { label: 'Shield', value: shield ? `${Math.ceil(shield.current)}/${shield.max}` : 'N/A', color: 'cyan' },
+                        { label: 'Max Speed', value: motion ? motion.maxSpeed.toFixed(1) : 'N/A', color: '#00ff00' },
+                        { label: 'Acceleration', value: motion ? motion.acceleration.toFixed(2) : 'N/A', color: '#00ff00' },
+                        { label: 'Damage', value: weapon ? weapon.damage : 'N/A', color: '#ffff00' },
+                        { label: 'Fire Rate', value: weapon ? `${(1000 / weapon.cooldown).toFixed(1)}/s` : 'N/A', color: '#ffff00' },
+                        { label: 'Bullet Speed', value: weapon ? weapon.bulletSpeed : 'N/A', color: '#ffff00' },
+                        { label: 'Max Ammo', value: weapon ? weapon.maxAmmo : 'N/A', color: '#00ffff' },
+                        { label: 'Multishot', value: weapon ? weapon.parallelShots : 'N/A', color: '#00ffff' },
+                    ];
+
+                    // Render Stats
+                    statsContent.innerHTML = stats.map(stat => `
+                        <div style="color: #aaa;">${stat.label}:</div>
+                        <div style="color: ${stat.color}; text-align: right;">${stat.value}</div>
+                    `).join('');
+
+                } else {
+                    // Close Menu
+                    statsMenu.style.display = 'none';
                     gameLoop.start();
-                };
-
-                container.appendChild(card);
-            });
+                }
+            }
         }
     });
 

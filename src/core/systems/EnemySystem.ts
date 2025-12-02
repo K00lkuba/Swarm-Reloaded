@@ -57,8 +57,47 @@ export class EnemySystem extends System {
                     }
 
                     if (shouldMove) {
-                        motion.velocityX = (dx / distance) * enemyComp.speed;
-                        motion.velocityY = (dy / distance) * enemyComp.speed;
+                        if (enemyComp.type === 'scout') {
+                            // Erratic movement
+                            const time = Date.now() / 200; // Time factor
+                            const perpX = -dy / distance;
+                            const perpY = dx / distance;
+                            const wave = Math.sin(time) * 2; // Amplitude
+
+                            motion.velocityX = (dx / distance) * enemyComp.speed + perpX * wave;
+                            motion.velocityY = (dy / distance) * enemyComp.speed + perpY * wave;
+                        } else if (enemyComp.type === 'swarmer') {
+                            // Swarmer Logic: Erratic + Separation
+                            const time = Date.now() / 150; // Faster jitter
+                            const perpX = -dy / distance;
+                            const perpY = dx / distance;
+                            const wave = Math.sin(time + enemy.id.charCodeAt(0)) * 3; // Unique phase per enemy
+
+                            // Separation Force
+                            let sepX = 0;
+                            let sepY = 0;
+                            for (const other of enemies) {
+                                if (other === enemy) continue;
+                                const otherTransform = other.getComponent<TransformComponent>('transform');
+                                if (!otherTransform) continue;
+
+                                const odx = transform.x - otherTransform.x;
+                                const ody = transform.y - otherTransform.y;
+                                const odist = Math.sqrt(odx * odx + ody * ody);
+
+                                if (odist < 40 && odist > 0) { // Separation radius
+                                    const force = (40 - odist) / 40; // Stronger when closer
+                                    sepX += (odx / odist) * force * 2;
+                                    sepY += (ody / odist) * force * 2;
+                                }
+                            }
+
+                            motion.velocityX = (dx / distance) * enemyComp.speed + perpX * wave + sepX;
+                            motion.velocityY = (dy / distance) * enemyComp.speed + perpY * wave + sepY;
+                        } else {
+                            motion.velocityX = (dx / distance) * enemyComp.speed;
+                            motion.velocityY = (dy / distance) * enemyComp.speed;
+                        }
                     } else {
                         motion.velocityX = 0;
                         motion.velocityY = 0;
@@ -106,6 +145,7 @@ export class EnemySystem extends System {
 
         if (Math.random() < 0.2) this.spawnEnemy('grunt');
         if (Math.random() < 0.1) this.spawnEnemy('tank');
+        if (Math.random() < 0.15) this.spawnEnemy('scout');
     }
 
     private fireBullet(transform: TransformComponent, weapon: WeaponComponent, dx: number, dy: number, distance: number): void {
@@ -139,7 +179,7 @@ export class EnemySystem extends System {
         bullet.addComponent(new SpriteComponent(graphics));
     }
 
-    private spawnEnemy(type: 'swarmer' | 'tank' | 'grunt', spawnX?: number, spawnY?: number): void {
+    private spawnEnemy(type: 'swarmer' | 'tank' | 'grunt' | 'scout', spawnX?: number, spawnY?: number): void {
         let x = spawnX;
         let y = spawnY;
 
@@ -176,13 +216,19 @@ export class EnemySystem extends System {
             damage = 5;
             radius = 8;
             color = 0xffa500; // Orange
-        } else {
+        } else if (type === 'grunt') {
             // Grunt
             speed = 3;
             health = 5;
             damage = 10;
             radius = 12;
             color = 0xff00ff; // Purple
+        } else if (type === 'scout') {
+            speed = 6;
+            health = 5;
+            damage = 8;
+            radius = 8;
+            color = 0xffff00; // Yellow
         }
 
         enemy.addComponent(new TransformComponent(x, y));
@@ -205,6 +251,13 @@ export class EnemySystem extends System {
             graphics.lineTo(radius, radius);
             graphics.lineTo(-radius, radius);
             graphics.lineTo(0, -radius);
+            graphics.lineTo(0, -radius);
+        } else if (type === 'scout') {
+            // Scout (Triangle pointing down)
+            graphics.moveTo(-radius, -radius);
+            graphics.lineTo(radius, -radius);
+            graphics.lineTo(0, radius);
+            graphics.lineTo(-radius, -radius);
         } else {
             // Grunt (Diamond)
             graphics.moveTo(0, -radius);

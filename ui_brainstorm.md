@@ -33,7 +33,7 @@
     *   *Reload Indicator*: Small circle or bar near reticle showing remaining ammo.
 *   **Targeting Feedback**:
     *   *Hit Markers*: Visual "X" or flash on reticle when a bullet lands.
-    *   *Enemy Health Bars*: Small bars above enemies showing HP.
+    *   *Enemy Health Bars*: **Small visible health bar** above every enemy.
     *   *Damage Numbers*: Small numbers popping off enemies (optional, toggleable).
 *   **Visual Clarity**:
     *   High contrast projectiles to distinguish player shots from enemy fire.
@@ -51,6 +51,10 @@
     *   Grid of items to buy.
     *   Repair button.
     *   "Next Wave" button.
+*   **Upgrade Discovery / Collection Menu**:
+    *   Shows all unlocked upgrades and combos.
+    *   **Combos**: Displayed as `Image + Image = Image`.
+    *   **Locked Combos**: Displayed as `? + ? = ?`.
 
 ## 4. Visual Feedback & Juice
 *   **Screen Shake**: On explosions or heavy hits.

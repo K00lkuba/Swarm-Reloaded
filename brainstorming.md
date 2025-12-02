@@ -34,3 +34,13 @@
 *   **Engine**: Custom ECS-lite engine in TypeScript.
 *   **Performance**: Object Pooling for thousands of bullets.
 *   **Audio/Visuals**: [Assets Plan](file:///c:/Jacob/Production/Z-typer/assets_plan.md).
+
+## 4. Progression & Meta-Game
+*   **Hero System**:
+    *   Start with a specific Hero (Dota 2 style) with 1 or 2 preset abilities that level up.
+    *   Unlock Heroes as you play (Slay the Spire style).
+*   **Unlocks**:
+    *   Unlock new Heroes and Abilities via gameplay achievements or currency.
+    *   **Currency**: "Gold" (in-round) vs "Credits" (meta-currency).
+    *   **Unlock Screen**: Display description of unlocked abilities/heroes.
+*   **Stash**: Persistent storage for items between runs (if applicable) or just for the current run's inventory management.

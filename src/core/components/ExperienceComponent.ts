@@ -5,6 +5,7 @@ export class ExperienceComponent implements Component {
     currentXP: number = 0;
     level: number = 1;
     xpToNextLevel: number = 100;
+    pickupRadius: number = 50;
 
     constructor(initialLevel: number = 1) {
         this.level = initialLevel;

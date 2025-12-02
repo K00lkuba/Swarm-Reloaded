@@ -32,7 +32,7 @@
     *   Attacks with "bullet hell" patterns - streams of projectiles player must dodge.
 
 ## 3. Combat Mechanics
-*   **Standard**: Shoot to damage.
+*   **Standard**: Shoot to damage. **Visible Health Bar** above enemies.
 *   **Multi-Part**: Large enemies have separate hitboxes for different limbs/guns.
 *   **Projectile Interception**: Some boss attacks are missiles that can be shot down.
 *   **Regeneration**: Some enemies heal if not damaged for a short time.

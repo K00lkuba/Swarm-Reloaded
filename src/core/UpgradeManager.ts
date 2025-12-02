@@ -1,6 +1,9 @@
 import { Entity } from './ecs/Entity';
 import { WeaponComponent } from './components/WeaponComponent';
 import { MotionComponent } from './components/MotionComponent';
+import { HealthComponent } from './components/HealthComponent';
+import { ShieldComponent } from './components/ShieldComponent';
+import { ExperienceComponent } from './components/ExperienceComponent';
 
 export interface Upgrade {
     id: string;
@@ -75,13 +78,54 @@ export class UpgradeManager {
         },
         {
             id: 'parallel_guns',
-            name: 'Parallel Guns',
+            name: 'Multishot',
             description: '+1 Parallel Shot',
             rarity: 'rare',
             apply: (entity: Entity) => {
                 const weapon = entity.getComponent<WeaponComponent>('weapon');
                 if (weapon) {
                     weapon.parallelShots += 1;
+                }
+            }
+        },
+        {
+            id: 'hull_plating',
+            name: 'Hull Plating',
+            description: '+20 Max Health',
+            rarity: 'common',
+            apply: (entity: Entity) => {
+                const health = entity.getComponent<HealthComponent>('health');
+                if (health) {
+                    health.max += 20;
+                    health.current += 20; // Heal the added amount
+                }
+            }
+        },
+        {
+            id: 'shield_generator',
+            name: 'Shield Generator',
+            description: '+10 Max Shield',
+            rarity: 'rare',
+            apply: (entity: Entity) => {
+                const shield = entity.getComponent<ShieldComponent>('shield');
+                if (shield) {
+                    shield.max += 10;
+                    shield.current += 10;
+                } else {
+                    // If for some reason player doesn't have shield component (though we added it in main.ts with 0)
+                    entity.addComponent(new ShieldComponent(10));
+                }
+            }
+        },
+        {
+            id: 'magnet',
+            name: 'Magnet',
+            description: '+50% Pickup Range',
+            rarity: 'common',
+            apply: (entity: Entity) => {
+                const xp = entity.getComponent<ExperienceComponent>('experience');
+                if (xp) {
+                    xp.pickupRadius *= 1.5;
                 }
             }
         }

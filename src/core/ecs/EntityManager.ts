@@ -23,6 +23,12 @@ export class EntityManager implements IEntityManager {
         return Array.from(this.entities.values());
     }
 
+    public getEntitiesWithComponents(...componentTypes: string[]): Entity[] {
+        return Array.from(this.entities.values()).filter(entity => {
+            return componentTypes.every(type => entity.hasComponent(type));
+        });
+    }
+
     public addSystem(system: System): void {
         this.systems.push(system);
     }

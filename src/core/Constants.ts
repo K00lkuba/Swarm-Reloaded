@@ -2,7 +2,7 @@ export const Constants = {
     // Screen
     SCREEN_WIDTH: 1280,
     SCREEN_HEIGHT: 720,
-    BACKGROUND_COLOR: 0x1099bb,
+    BACKGROUND_COLOR: 0x050510,
 
     // World
     CHUNK_SIZE: 2000, // Size of one infinite map chunk

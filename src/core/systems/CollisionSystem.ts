@@ -2,15 +2,17 @@ import { System } from '../ecs/System';
 import { IEntityManager } from '../ecs/IEntityManager';
 import { TransformComponent } from '../components/TransformComponent';
 import { ColliderComponent } from '../components/ColliderComponent';
+import { MotionComponent } from '../components/MotionComponent';
 import { SpriteComponent } from '../systems/RenderSystem';
 import { HealthComponent } from '../components/HealthComponent';
 import { BulletComponent } from '../components/BulletComponent';
+
 import { EnemyComponent } from '../components/EnemyComponent';
-import { PlayerControlComponent } from '../components/PlayerControlComponent';
 import { AmmoDropComponent } from '../components/AmmoDropComponent';
 import { WeaponComponent } from '../components/WeaponComponent';
 import { ExperienceComponent } from '../components/ExperienceComponent';
 import { XPDropComponent } from '../components/XPDropComponent';
+import { ShieldComponent } from '../components/ShieldComponent';
 import * as PIXI from 'pixi.js';
 
 export class CollisionSystem extends System {
@@ -21,7 +23,7 @@ export class CollisionSystem extends System {
         this.worldContainer = worldContainer;
     }
 
-    public update(delta: number): void {
+    public update(_delta: number): void {
         const entities = this.entityManager.getAllEntities();
 
         const bullets = entities.filter(e => e.hasComponent('bullet'));
@@ -73,6 +75,7 @@ export class CollisionSystem extends System {
             const pTransform = player.getComponent<TransformComponent>('transform');
             const pCollider = player.getComponent<ColliderComponent>('collider');
             const pHealth = player.getComponent<HealthComponent>('health');
+            const pShield = player.getComponent<ShieldComponent>('shield');
 
             if (!pTransform || !pCollider || !pHealth) continue;
 
@@ -84,7 +87,7 @@ export class CollisionSystem extends System {
                 if (!eTransform || !eCollider || !eComp) continue;
 
                 if (this.checkCollision(pTransform, pCollider, eTransform, eCollider)) {
-                    pHealth.current -= eComp.damage;
+                    this.applyDamage(player, eComp.damage, pHealth, pShield);
                     this.destroyEntity(enemy.id); // Destroy enemy on impact
 
                     if (pHealth.current <= 0) {
@@ -103,7 +106,7 @@ export class CollisionSystem extends System {
                     if (!bTransform || !bCollider) continue;
 
                     if (this.checkCollision(pTransform, pCollider, bTransform, bCollider)) {
-                        pHealth.current -= bComp.damage;
+                        this.applyDamage(player, bComp.damage, pHealth, pShield);
                         this.destroyEntity(bullet.id);
 
                         if (pHealth.current <= 0) {
@@ -121,6 +124,7 @@ export class CollisionSystem extends System {
 
                 if (!aTransform || !aCollider || !aComp) continue;
 
+                // Use player's physical collider for actual pickup (so it looks like it hits the ship)
                 if (this.checkCollision(pTransform, pCollider, aTransform, aCollider)) {
                     const weapon = player.getComponent<WeaponComponent>('weapon');
                     if (weapon) {
@@ -138,14 +142,15 @@ export class CollisionSystem extends System {
 
                 if (!xTransform || !xCollider || !xComp) continue;
 
+                // Use player's physical collider for actual pickup (so it looks like it hits the ship)
                 if (this.checkCollision(pTransform, pCollider, xTransform, xCollider)) {
-                    const xpComponent = player.getComponent<ExperienceComponent>('experience');
-                    if (xpComponent) {
-                        const leveledUp = xpComponent.addXP(xComp.amount);
+                    const xpComp = player.getComponent<ExperienceComponent>('experience');
+                    if (xpComp) {
+                        const leveledUp = xpComp.addXP(xComp.amount);
                         this.destroyEntity(xp.id);
                         if (leveledUp) {
-                            console.log("Level Up! New Level:", xpComponent.level);
-                            const event = new CustomEvent('levelup', { detail: { level: xpComponent.level } });
+                            console.log("Level Up! New Level:", xpComp.level);
+                            const event = new CustomEvent('levelup', { detail: { level: xpComp.level } });
                             window.dispatchEvent(event);
                         }
                     }
@@ -187,11 +192,29 @@ export class CollisionSystem extends System {
         }
     }
 
+    private applyDamage(_entity: any, damage: number, health: HealthComponent, shield?: ShieldComponent): void {
+        if (shield && shield.current > 0) {
+            shield.lastHitTime = Date.now() / 1000;
+            if (shield.current >= damage) {
+                shield.current -= damage;
+                damage = 0;
+            } else {
+                damage -= shield.current;
+                shield.current = 0;
+            }
+        }
+
+        if (damage > 0) {
+            health.current -= damage;
+        }
+    }
+
     private spawnAmmoDrop(x: number, y: number): void {
         if (Math.random() > 0.05) return; // 5% chance
 
         const drop = this.entityManager.createEntity();
         drop.addComponent(new TransformComponent(x, y));
+        drop.addComponent(new MotionComponent(0, 0.9, 500)); // Friction 0.9, MaxSpeed 500
         drop.addComponent(new AmmoDropComponent(10)); // Give 10 ammo
         drop.addComponent(new ColliderComponent(10, 'player')); // Tag doesn't matter much here, but consistent
 
@@ -206,6 +229,7 @@ export class CollisionSystem extends System {
     private spawnXPDrop(x: number, y: number, amount: number): void {
         const drop = this.entityManager.createEntity();
         drop.addComponent(new TransformComponent(x, y));
+        drop.addComponent(new MotionComponent(0, 0.9, 500)); // Friction 0.9, MaxSpeed 500
         drop.addComponent(new XPDropComponent(amount));
         drop.addComponent(new ColliderComponent(8, 'player')); // Small radius
 
