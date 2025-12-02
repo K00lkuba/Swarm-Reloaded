@@ -10,9 +10,20 @@ export class WeaponComponent implements Component {
     lastFired: number;
     parallelShots: number;
 
+    reserveAmmo: number;
+    maxReserveAmmo: number;
+    isReloading: boolean;
+    reloadTimer: number;
+    reloadDuration: number;
+
     constructor(maxAmmo: number = 20, bulletSpeed: number = 15, damage: number = 10, cooldown: number = 200) {
-        this.maxAmmo = maxAmmo;
+        this.maxAmmo = maxAmmo; // Clip size
         this.ammo = maxAmmo;
+        this.maxReserveAmmo = maxAmmo * 2; // Default reserve is 2x clip
+        this.reserveAmmo = this.maxReserveAmmo;
+        this.isReloading = false;
+        this.reloadTimer = 0;
+        this.reloadDuration = 2000; // 2 seconds
         this.bulletSpeed = bulletSpeed;
         this.damage = damage;
         this.cooldown = cooldown;

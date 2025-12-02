@@ -20,7 +20,7 @@ export class PlayerControlSystem extends System {
         this.worldContainer = worldContainer;
     }
 
-    public update(delta: number): void {
+    public update(_delta: number): void {
         const entities = this.entityManager.getAllEntities();
 
         for (const entity of entities) {
@@ -74,12 +74,42 @@ export class PlayerControlSystem extends System {
                         }
 
                         // ... Shooting Logic ...
-                        if (weapon && this.inputManager.isMouseButtonDown(0)) { // Left Click
-                            const now = Date.now();
-                            if (now - weapon.lastFired >= weapon.cooldown && weapon.ammo > 0) {
-                                this.fireBullet(entity.id, transform, mouseAngle, weapon);
-                                weapon.lastFired = now;
-                                weapon.ammo--;
+                        if (weapon) {
+                            // Handle Reloading State
+                            if (weapon.isReloading) {
+                                weapon.reloadTimer += _delta * 16.66; // ms
+                                if (weapon.reloadTimer >= weapon.reloadDuration) {
+                                    // Finish Reload
+                                    const needed = weapon.maxAmmo - weapon.ammo;
+                                    const available = Math.min(needed, weapon.reserveAmmo);
+                                    weapon.ammo += available;
+                                    weapon.reserveAmmo -= available;
+                                    weapon.isReloading = false;
+                                    weapon.reloadTimer = 0;
+                                    console.log('Reload Complete');
+                                }
+                            } else {
+                                // Check for Manual Reload or Auto Reload
+                                const isManualReload = this.inputManager.isKeyDown('r');
+                                const isAutoReload = weapon.ammo === 0 && weapon.reserveAmmo > 0;
+
+                                if ((isManualReload || isAutoReload) && weapon.reserveAmmo > 0 && weapon.ammo < weapon.maxAmmo) {
+                                    weapon.isReloading = true;
+                                    weapon.reloadTimer = 0;
+                                    console.log('Reloading...');
+                                }
+
+                                // Shoot if not reloading
+                                if (!weapon.isReloading && this.inputManager.isMouseButtonDown(0)) { // Left Click
+                                    const now = Date.now();
+                                    if (now - weapon.lastFired >= weapon.cooldown) {
+                                        if (weapon.ammo > 0) {
+                                            this.fireBullet(entity.id, transform, mouseAngle, weapon);
+                                            weapon.lastFired = now;
+                                            weapon.ammo--;
+                                        }
+                                    }
+                                }
                             }
                         }
                     }

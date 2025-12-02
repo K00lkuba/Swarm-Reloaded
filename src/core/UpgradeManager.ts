@@ -54,25 +54,25 @@ export class UpgradeManager {
         {
             id: 'extended_mag',
             name: 'Extended Mag',
-            description: '+20% Ammo Capacity',
+            description: '+50% Ammo Capacity',
             rarity: 'common',
             apply: (entity: Entity) => {
                 const weapon = entity.getComponent<WeaponComponent>('weapon');
                 if (weapon) {
-                    weapon.maxAmmo = Math.floor(weapon.maxAmmo * 1.2);
-                    weapon.ammo = weapon.maxAmmo; // Refill on upgrade
+                    weapon.maxReserveAmmo = Math.floor(weapon.maxReserveAmmo * 1.5);
+                    weapon.reserveAmmo = weapon.maxReserveAmmo; // Refill reserve on upgrade
                 }
             }
         },
         {
             id: 'engine_tune',
             name: 'Engine Tune',
-            description: '+10% Move Speed',
+            description: '+50% Move Speed',
             rarity: 'common',
             apply: (entity: Entity) => {
                 const motion = entity.getComponent<MotionComponent>('motion');
                 if (motion) {
-                    motion.maxSpeed *= 1.1;
+                    motion.maxSpeed *= 1.5;
                 }
             }
         },

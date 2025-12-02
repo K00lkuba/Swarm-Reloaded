@@ -14,7 +14,7 @@ export class EnemySystem extends System {
     private worldContainer: PIXI.Container;
     private spawnTimer: number = 0;
 
-    constructor(entityManager: IEntityManager, app: PIXI.Application, worldContainer: PIXI.Container) {
+    constructor(entityManager: IEntityManager, worldContainer: PIXI.Container) {
         super(entityManager);
         this.worldContainer = worldContainer;
     }
@@ -109,8 +109,19 @@ export class EnemySystem extends System {
                     // Shooting Logic
                     if (weapon) {
                         weapon.lastFired += delta * 16.66; // Approx ms per frame at 60fps
-                        if (weapon.lastFired >= weapon.cooldown && distance < 500) { // Shoot if in range
-                            this.fireBullet(transform, weapon, dx, dy, distance);
+
+                        let range = 500;
+                        if (enemyComp.type === 'tank') range = 800;
+
+                        if (weapon.lastFired >= weapon.cooldown && distance < range) { // Shoot if in range
+                            // Determine projectile radius based on enemy type
+                            let radius = 5;
+                            if (enemyComp.type === 'tank') {
+                                radius = 15;
+                                console.log('Tank Firing!');
+                            }
+
+                            this.fireBullet(transform, weapon, dx, dy, distance, radius);
                             weapon.lastFired = 0;
                         }
                     }
@@ -148,7 +159,7 @@ export class EnemySystem extends System {
         if (Math.random() < 0.15) this.spawnEnemy('scout');
     }
 
-    private fireBullet(transform: TransformComponent, weapon: WeaponComponent, dx: number, dy: number, distance: number): void {
+    private fireBullet(transform: TransformComponent, weapon: WeaponComponent, dx: number, dy: number, distance: number, radius: number = 5): void {
         const bullet = this.entityManager.createEntity();
 
         // Normalize direction
@@ -159,8 +170,12 @@ export class EnemySystem extends System {
         const vx = dirX * weapon.bulletSpeed;
         const vy = dirY * weapon.bulletSpeed;
 
-        // Spawn offset to prevent hitting self (Radius 12 + Bullet Radius 5 + Safety)
-        const offset = 25;
+        // Spawn offset to prevent hitting self
+        // Tank Radius (20) + Bullet Radius (15) = 35.
+        // Grunt Radius (12) + Bullet Radius (5) = 17.
+        // We need offset > sum of radii.
+        // Let's use a dynamic offset based on bullet radius + 25 (base safety).
+        const offset = radius + 25;
         bullet.addComponent(new TransformComponent(transform.x + dirX * offset, transform.y + dirY * offset));
         // Friction 1 to keep constant speed
         const motion = new MotionComponent(0, 1, 1000);
@@ -169,11 +184,15 @@ export class EnemySystem extends System {
         bullet.addComponent(motion);
 
         bullet.addComponent(new BulletComponent(weapon.damage, 'enemy'));
-        bullet.addComponent(new ColliderComponent(5, 'enemy_bullet'));
+        bullet.addComponent(new ColliderComponent(radius, 'enemy_bullet'));
 
         // Graphics
         const graphics = new PIXI.Graphics();
-        graphics.rect(-5, -5, 10, 10); // Square
+        if (radius > 5) {
+            graphics.circle(0, 0, radius); // Circle for larger projectiles
+        } else {
+            graphics.rect(-5, -5, 10, 10); // Square for standard
+        }
         graphics.fill(0xff00ff); // Pink
         this.worldContainer.addChild(graphics);
         bullet.addComponent(new SpriteComponent(graphics));
@@ -239,6 +258,9 @@ export class EnemySystem extends System {
 
         if (type === 'grunt') {
             enemy.addComponent(new WeaponComponent(100, 5, 5, 2000));
+        } else if (type === 'tank') {
+            // Tank: Same speed as Grunt (5), High Damage (20), Slow Fire Rate
+            enemy.addComponent(new WeaponComponent(100, 5, 20, 3000));
         }
 
         // Graphics

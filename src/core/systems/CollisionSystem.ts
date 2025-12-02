@@ -128,7 +128,7 @@ export class CollisionSystem extends System {
                 if (this.checkCollision(pTransform, pCollider, aTransform, aCollider)) {
                     const weapon = player.getComponent<WeaponComponent>('weapon');
                     if (weapon) {
-                        weapon.ammo += aComp.amount;
+                        weapon.reserveAmmo = Math.min(weapon.reserveAmmo + aComp.amount, weapon.maxReserveAmmo);
                         this.destroyEntity(ammo.id);
                     }
                 }
