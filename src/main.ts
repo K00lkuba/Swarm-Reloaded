@@ -248,6 +248,21 @@ async function init() {
                 levelInd.innerText = `Level ${xp.level}`;
             }
         }
+
+        // Update Round UI
+        const roundTimerEl = document.getElementById('round-timer');
+        const roundCounterEl = document.getElementById('round-counter');
+
+        if (roundTimerEl) {
+            // Timer counts up to 30 (resets every round)
+            const minutes = Math.floor(waveSystem.roundTimer / 60);
+            const secs = Math.floor(waveSystem.roundTimer % 60);
+            roundTimerEl.innerText = `${minutes.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+        }
+
+        if (roundCounterEl) {
+            roundCounterEl.innerText = `Round ${waveSystem.currentRound}`;
+        }
     });
 
     // Handle Level Up
@@ -355,6 +370,17 @@ async function init() {
                     statsMenu.style.display = 'none';
                     gameLoop.start();
                 }
+            }
+        }
+    });
+
+    // Invulnerability Toggle (Z key)
+    window.addEventListener('keydown', (e) => {
+        if (e.code === 'KeyZ') {
+            const health = player.getComponent<HealthComponent>('health');
+            if (health) {
+                health.invulnerable = !health.invulnerable;
+                console.log(`Invulnerability: ${health.invulnerable ? 'ON' : 'OFF'}`);
             }
         }
     });

@@ -9,6 +9,12 @@ export class WaveSystem extends System {
     private totalTime: number = 0;
     private bossSpawned: boolean = false;
 
+    // Round System
+    public currentRound: number = 1;
+    public roundTimer: number = 0; // Continuous timer (never resets)
+    public spawnChanceMultiplier: number = 1.0;
+    private nextRoundTime: number = 30; // When to trigger next round
+
     constructor(entityManager: IEntityManager, entityFactory: EntityFactory) {
         super(entityManager);
         this.entityFactory = entityFactory;
@@ -17,6 +23,15 @@ export class WaveSystem extends System {
     public update(delta: number): void {
         this.spawnTimer += delta;
         this.totalTime += delta / 60; // Seconds (assuming 60 FPS update)
+
+        // Round Logic - timer keeps going, round increments every 30 seconds
+        this.roundTimer += delta / 60;
+        if (this.roundTimer >= this.nextRoundTime) {
+            this.nextRoundTime += 30; // Schedule next round 30 seconds later
+            this.currentRound++;
+            this.spawnChanceMultiplier *= 1.20; // Increase spawn chance by 20%
+            console.log(`Round ${this.currentRound} Started! Spawn Multiplier: ${this.spawnChanceMultiplier.toFixed(2)}`);
+        }
 
         // Boss Spawn at 20 seconds
         if (!this.bossSpawned && this.totalTime >= 20) {
@@ -75,8 +90,12 @@ export class WaveSystem extends System {
         const pTransform = player.getComponent<TransformComponent>('transform');
         if (!pTransform) return;
 
+        // Base chance 10% * multiplier
+        const chance = 0.1 * this.spawnChanceMultiplier;
+        console.log(`Spawn Check - Round: ${this.currentRound}, Chance: ${(chance * 100).toFixed(1)}%`);
+
         // 10% chance for each type per second
-        if (Math.random() < 0.1) {
+        if (Math.random() < chance) {
             // Spawn Swarmer Pack (5)
             const angle = Math.random() * Math.PI * 2;
             const distance = 900 + Math.random() * 200;
@@ -89,12 +108,12 @@ export class WaveSystem extends System {
                 this.entityFactory.createEnemy('swarmer', centerX + offsetX, centerY + offsetY);
             }
         }
-        if (Math.random() < 0.1) this.spawnEnemyNearPlayer('grunt', pTransform);
-        if (Math.random() < 0.1) this.spawnEnemyNearPlayer('tank', pTransform);
-        if (Math.random() < 0.1) this.spawnEnemyNearPlayer('scout', pTransform);
-        if (Math.random() < 0.1) this.spawnEnemyNearPlayer('sniper', pTransform);
-        if (Math.random() < 0.1) this.spawnEnemyNearPlayer('dasher', pTransform);
-        if (Math.random() < 0.1) this.spawnEnemyNearPlayer('spitter', pTransform);
+        if (Math.random() < chance) this.spawnEnemyNearPlayer('grunt', pTransform);
+        if (Math.random() < chance) this.spawnEnemyNearPlayer('tank', pTransform);
+        if (Math.random() < chance) this.spawnEnemyNearPlayer('scout', pTransform);
+        if (Math.random() < chance) this.spawnEnemyNearPlayer('sniper', pTransform);
+        if (Math.random() < chance) this.spawnEnemyNearPlayer('dasher', pTransform);
+        if (Math.random() < chance) this.spawnEnemyNearPlayer('spitter', pTransform);
     }
 
     private spawnEnemyNearPlayer(type: any, pTransform: TransformComponent): void {

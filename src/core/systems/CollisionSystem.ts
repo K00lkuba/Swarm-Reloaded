@@ -235,6 +235,9 @@ export class CollisionSystem extends System {
     }
 
     private applyDamage(_entity: any, damage: number, health: HealthComponent, shield?: ShieldComponent): void {
+        // Invulnerability check
+        if (health.invulnerable) return;
+
         if (shield && shield.current > 0) {
             shield.lastHitTime = Date.now() / 1000;
             if (shield.current >= damage) {
