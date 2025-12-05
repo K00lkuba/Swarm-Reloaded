@@ -7,6 +7,7 @@ import { Constants } from './core/Constants';
 import { UpgradeManager } from './core/UpgradeManager';
 
 // Components
+// Components
 import { TransformComponent } from './core/components/TransformComponent';
 import { MotionComponent } from './core/components/MotionComponent';
 import { PlayerControlComponent } from './core/components/PlayerControlComponent';
@@ -18,11 +19,13 @@ import { BackgroundComponent } from './core/components/BackgroundComponent';
 import { ShieldComponent } from './core/components/ShieldComponent';
 
 // Systems
-import { RenderSystem, SpriteComponent } from './core/systems/RenderSystem';
+import { RenderSystem } from './core/systems/RenderSystem';
 import { CameraSystem } from './core/systems/CameraSystem';
 import { MovementSystem } from './core/systems/MovementSystem';
 import { PlayerControlSystem } from './core/systems/PlayerControlSystem';
 import { SpriteSystem } from './core/systems/SpriteSystem';
+import { WaveSystem } from './core/systems/WaveSystem';
+import { EntityFactory } from './core/EntityFactory';
 import { EnemySystem } from './core/systems/EnemySystem';
 import { CollisionSystem } from './core/systems/CollisionSystem';
 import { BackgroundSystem } from './core/systems/BackgroundSystem';
@@ -84,11 +87,14 @@ async function init() {
 
     // --- Initialize Systems ---
     const renderSystem = new RenderSystem(entityManager, app);
-    const cameraSystem = new CameraSystem(entityManager, renderSystem.getWorldContainer(), app);
+    const entityFactory = new EntityFactory(entityManager, renderSystem.getWorldContainer(), app);
+
+    const cameraSystem = new CameraSystem(entityManager, renderSystem.getWorldContainer(), app, inputManager);
     const movementSystem = new MovementSystem(entityManager);
     const playerControlSystem = new PlayerControlSystem(entityManager, inputManager, renderSystem.getWorldContainer());
     const spriteSystem = new SpriteSystem(entityManager);
-    const enemySystem = new EnemySystem(entityManager, renderSystem.getWorldContainer());
+    const enemySystem = new EnemySystem(entityManager, entityFactory);
+    const waveSystem = new WaveSystem(entityManager, entityFactory);
     const collisionSystem = new CollisionSystem(entityManager, renderSystem.getWorldContainer());
     const backgroundSystem = new BackgroundSystem(entityManager, app, renderSystem.getWorldContainer());
     const shieldSystem = new ShieldSystem(entityManager);
@@ -98,6 +104,7 @@ async function init() {
     entityManager.addSystem(movementSystem);
     entityManager.addSystem(spriteSystem);
     entityManager.addSystem(enemySystem);
+    entityManager.addSystem(waveSystem);
     entityManager.addSystem(collisionSystem);
     entityManager.addSystem(shieldSystem);
     entityManager.addSystem(lootSystem);
@@ -106,79 +113,10 @@ async function init() {
     entityManager.addSystem(renderSystem);
 
     // --- Create Background Entity ---
-    const background = entityManager.createEntity();
-    const bgComponent = new BackgroundComponent(app.screen.width + 200, app.screen.height + 200);
-
-    // Distant stars (slow, dim)
-    bgComponent.addLayer(200, 0.1, 0x555555);
-
-    // Mid-distance stars
-    bgComponent.addLayer(100, 0.3, 0xAAAAAA);
-
-    // Close stars (faster, bright)
-    bgComponent.addLayer(50, 0.5, 0xFFFFFF);
-
-    background.addComponent(bgComponent);
+    entityFactory.createBackground();
 
     // --- Create Player ---
-    const player = entityManager.createEntity();
-
-    // 1. Transform
-    player.addComponent(new TransformComponent(
-        app.screen.width / 2,
-        app.screen.height / 2
-    ));
-
-    // 2. Motion
-    player.addComponent(new MotionComponent(
-        Constants.ACCELERATION,
-        Constants.FRICTION,
-        Constants.MAX_SPEED
-    ));
-
-    // 3. Control
-    player.addComponent(new PlayerControlComponent());
-
-    // 4. Weapon
-    player.addComponent(new WeaponComponent(20, 15, 10, 150));
-
-    // 5. Collider
-    player.addComponent(new ColliderComponent(15, 'player'));
-
-    // 6. Health
-    player.addComponent(new HealthComponent(100));
-
-    // 7. Experience
-    player.addComponent(new ExperienceComponent());
-
-    // 8. Shield (Start with 0, upgrade to unlock)
-    player.addComponent(new ShieldComponent(0));
-
-    // 9. Sprite (Player Container with Body and Gun)
-    const playerContainer = new PIXI.Container();
-
-    // Body (Green Triangle)
-    const body = new PIXI.Graphics();
-    body.moveTo(0, -15);
-    body.lineTo(10, 10);
-    body.lineTo(0, 5);
-    body.lineTo(-10, 10);
-    body.lineTo(0, -15);
-    body.fill(0x00ff00);
-    body.label = 'body';
-    playerContainer.addChild(body);
-
-    // Gun (Red Rectangle)
-    const gun = new PIXI.Graphics();
-    gun.rect(-2, -25, 4, 20); // Longer gun
-    gun.fill(0xff0000);
-    gun.label = 'gun';
-    playerContainer.addChild(gun);
-
-    // Add to RenderSystem's container
-    renderSystem.getWorldContainer().addChild(playerContainer);
-
-    player.addComponent(new SpriteComponent(playerContainer));
+    const player = entityFactory.createPlayer();
 
     // 9. Camera Target
     cameraSystem.setTarget(player.id);

@@ -13,12 +13,94 @@ import * as PIXI from 'pixi.js';
 export class PlayerControlSystem extends System {
     private inputManager: InputManager;
     private worldContainer: PIXI.Container;
+    private audioContext: AudioContext;
 
     constructor(entityManager: IEntityManager, inputManager: InputManager, worldContainer: PIXI.Container) {
         super(entityManager);
         this.inputManager = inputManager;
         this.worldContainer = worldContainer;
+        this.audioContext = new AudioContext();
     }
+
+    private playReloadSound(): void {
+        const now = this.audioContext.currentTime;
+
+        // Helper to create noise buffer
+        const createNoiseBuffer = () => {
+            const bufferSize = this.audioContext.sampleRate * 0.5; // 0.5 seconds
+            const buffer = this.audioContext.createBuffer(1, bufferSize, this.audioContext.sampleRate);
+            const data = buffer.getChannelData(0);
+            for (let i = 0; i < bufferSize; i++) {
+                data[i] = Math.random() * 2 - 1;
+            }
+            return buffer;
+        };
+
+        const noiseBuffer = createNoiseBuffer();
+
+        // 1. Mag Out (Mechanical Thunk) - 0.0s
+        const osc1 = this.audioContext.createOscillator();
+        const gain1 = this.audioContext.createGain();
+        osc1.connect(gain1);
+        gain1.connect(this.audioContext.destination);
+        osc1.type = 'square';
+        osc1.frequency.setValueAtTime(100, now);
+        osc1.frequency.exponentialRampToValueAtTime(40, now + 0.1);
+        gain1.gain.setValueAtTime(0.2, now);
+        gain1.gain.exponentialRampToValueAtTime(0.01, now + 0.1);
+        osc1.start(now);
+        osc1.stop(now + 0.1);
+
+        // 2. Mag In (Sharp Click + Thud) - 0.4s
+        const t2 = now + 0.4;
+        const osc2 = this.audioContext.createOscillator();
+        const gain2 = this.audioContext.createGain();
+        osc2.connect(gain2);
+        gain2.connect(this.audioContext.destination);
+        osc2.type = 'sawtooth';
+        osc2.frequency.setValueAtTime(300, t2);
+        osc2.frequency.exponentialRampToValueAtTime(50, t2 + 0.1);
+        gain2.gain.setValueAtTime(0.2, t2);
+        gain2.gain.exponentialRampToValueAtTime(0.01, t2 + 0.1);
+        osc2.start(t2);
+        osc2.stop(t2 + 0.1);
+
+        // 3. Rack Slide (Noise Sweep) - 0.8s
+        const t3 = now + 0.8;
+        const noiseSrc = this.audioContext.createBufferSource();
+        const noiseGain = this.audioContext.createGain();
+        const noiseFilter = this.audioContext.createBiquadFilter();
+
+        noiseSrc.buffer = noiseBuffer;
+        noiseSrc.connect(noiseFilter);
+        noiseFilter.connect(noiseGain);
+        noiseGain.connect(this.audioContext.destination);
+
+        noiseFilter.type = 'bandpass';
+        noiseFilter.frequency.setValueAtTime(1000, t3);
+        noiseFilter.frequency.linearRampToValueAtTime(2000, t3 + 0.2); // Slide up pitch
+
+        noiseGain.gain.setValueAtTime(0.3, t3);
+        noiseGain.gain.linearRampToValueAtTime(0.01, t3 + 0.25);
+
+        noiseSrc.start(t3);
+        noiseSrc.stop(t3 + 0.3);
+
+        // 4. Rack Lock (Sharp Click) - 1.05s
+        const t4 = t3 + 0.25;
+        const osc4 = this.audioContext.createOscillator();
+        const gain4 = this.audioContext.createGain();
+        osc4.connect(gain4);
+        gain4.connect(this.audioContext.destination);
+        osc4.type = 'square';
+        osc4.frequency.setValueAtTime(800, t4);
+        osc4.frequency.exponentialRampToValueAtTime(100, t4 + 0.05);
+        gain4.gain.setValueAtTime(0.15, t4);
+        gain4.gain.exponentialRampToValueAtTime(0.01, t4 + 0.05);
+        osc4.start(t4);
+        osc4.stop(t4 + 0.05);
+    }
+
 
     public update(_delta: number): void {
         const entities = this.entityManager.getAllEntities();
@@ -97,6 +179,7 @@ export class PlayerControlSystem extends System {
                                     weapon.isReloading = true;
                                     weapon.reloadTimer = 0;
                                     console.log('Reloading...');
+                                    this.playReloadSound();
                                 }
 
                                 // Shoot if not reloading

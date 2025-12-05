@@ -1,7 +1,10 @@
 import { System } from '../ecs/System';
 import { IEntityManager } from '../ecs/IEntityManager';
-import { Application, Container } from 'pixi.js';
+import { Application, Container, Graphics } from 'pixi.js';
 import { Component } from '../ecs/Component';
+import { TransformComponent } from '../components/TransformComponent';
+import { HealthComponent } from '../components/HealthComponent';
+import { HealthBarComponent } from '../components/HealthBarComponent';
 
 export class SpriteComponent implements Component {
     _type = 'sprite';
@@ -15,11 +18,18 @@ export class SpriteComponent implements Component {
 export class RenderSystem extends System {
     private app: Application;
     private worldContainer: Container;
+    private uiContainer: Container;
 
     constructor(entityManager: IEntityManager, app: Application) {
         super(entityManager);
         this.app = app;
         this.worldContainer = new Container();
+        this.worldContainer.sortableChildren = true; // Enable z-sorting
+
+        this.uiContainer = new Container();
+        this.uiContainer.zIndex = 1000; // Ensure UI is on top
+
+        this.worldContainer.addChild(this.uiContainer);
         this.app.stage.addChild(this.worldContainer);
     }
 
@@ -28,9 +38,33 @@ export class RenderSystem extends System {
     }
 
     public update(_delta: number): void {
-        // Pixi handles rendering automatically.
-        // We just need to sync ECS positions to Sprite positions here if needed,
-        // but usually we do that in a MovementSystem or similar.
-        // For now, this system mainly manages the container structure.
+        // Clear previous frame's UI (Health bars)
+        this.uiContainer.removeChildren();
+
+        const entities = this.entityManager.getAllEntities();
+        for (const entity of entities) {
+            const transform = entity.getComponent<TransformComponent>('transform');
+            const health = entity.getComponent<HealthComponent>('health');
+            const healthBar = entity.getComponent<HealthBarComponent>('healthBar');
+
+            if (transform && health && healthBar) {
+                const bar = new Graphics();
+
+                // Background (Red)
+                bar.rect(0, 0, healthBar.width, healthBar.height);
+                bar.fill(0xFF0000);
+
+                // Foreground (Green)
+                const percent = Math.max(0, health.current / health.max);
+                bar.rect(0, 0, healthBar.width * percent, healthBar.height);
+                bar.fill(0x00FF00);
+
+                // Position
+                bar.x = transform.x - healthBar.width / 2;
+                bar.y = transform.y + healthBar.offsetY;
+
+                this.uiContainer.addChild(bar);
+            }
+        }
     }
 }

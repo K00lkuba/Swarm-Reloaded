@@ -9,6 +9,7 @@ export class InputManager {
         window.addEventListener('mousemove', (e) => this.onMouseMove(e));
         window.addEventListener('mousedown', (e) => this.onMouseDown(e));
         window.addEventListener('mouseup', (e) => this.onMouseUp(e));
+        window.addEventListener('wheel', (e) => this.onWheel(e));
     }
 
     public isKeyDown(key: string): boolean {
@@ -42,5 +43,18 @@ export class InputManager {
 
     private onMouseUp(event: MouseEvent): void {
         this.mouseButtons.set(event.button, false);
+    }
+
+    // --- Zoom / Wheel ---
+    private wheelDelta: number = 0;
+
+    public getWheelDelta(): number {
+        const delta = this.wheelDelta;
+        this.wheelDelta = 0;
+        return delta;
+    }
+
+    private onWheel(event: WheelEvent): void {
+        this.wheelDelta += event.deltaY;
     }
 }

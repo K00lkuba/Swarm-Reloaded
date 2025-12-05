@@ -10,6 +10,12 @@ export class WeaponComponent implements Component {
     lastFired: number;
     parallelShots: number;
 
+    burstCount: number;
+    burstInterval: number;
+    shotsInBurst: number;
+    isBursting: boolean;
+    burstTimer: number;
+
     reserveAmmo: number;
     maxReserveAmmo: number;
     isReloading: boolean;
@@ -29,5 +35,11 @@ export class WeaponComponent implements Component {
         this.cooldown = cooldown;
         this.lastFired = 0;
         this.parallelShots = 1;
+
+        this.burstCount = 1;
+        this.burstInterval = 0;
+        this.shotsInBurst = 0;
+        this.isBursting = false;
+        this.burstTimer = 0;
     }
 }

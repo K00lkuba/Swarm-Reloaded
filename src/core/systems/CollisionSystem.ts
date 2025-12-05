@@ -49,6 +49,14 @@ export class CollisionSystem extends System {
 
                 if (!eTransform || !eCollider || !eHealth) continue;
 
+                // Prevent self-damage / friendly fire (same entity or parent/child)
+                if (bComp.sourceId) {
+                    if (bComp.sourceId === enemy.id) continue;
+
+                    const eChild = enemy.getComponent<any>('child'); // Use any to avoid import if not imported, or import ChildComponent
+                    if (eChild && eChild.parentId === bComp.sourceId) continue;
+                }
+
                 if (this.checkCollision(bTransform, bCollider, eTransform, eCollider)) {
                     eHealth.current -= bComp.damage;
                     this.destroyEntity(bullet.id);
