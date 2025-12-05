@@ -7,6 +7,9 @@ import { SpriteComponent } from '../systems/RenderSystem';
 import { WeaponComponent } from '../components/WeaponComponent';
 import { ChildComponent } from '../components/ChildComponent';
 import { EntityFactory } from '../EntityFactory';
+import { HydraHeadComponent } from '../components/HydraHeadComponent';
+import { GameConfig } from '../GameConfig';
+import { HealthComponent } from '../components/HealthComponent';
 
 export class EnemySystem extends System {
     private entityFactory: EntityFactory;
@@ -17,7 +20,7 @@ export class EnemySystem extends System {
     }
 
     public update(delta: number): void {
-        // --- Movement Logic ---
+        // --- Accelerating Bullets Logic ---
         const player = this.entityManager.getAllEntities().find(e => e.hasComponent('playerControl'));
         if (!player) return;
 
@@ -32,6 +35,67 @@ export class EnemySystem extends System {
             const enemyComp = enemy.getComponent<EnemyComponent>('enemy');
             const weapon = enemy.getComponent<WeaponComponent>('weapon');
             const childComp = enemy.getComponent<ChildComponent>('child');
+
+            // --- Hydra Logic ---
+            const hydraHead = enemy.getComponent<HydraHeadComponent>('hydraHead');
+            if (hydraHead) {
+                if (hydraHead.state === 'DORMANT') {
+                    hydraHead.respawnTimer += delta / 60;
+                    if (hydraHead.respawnTimer >= GameConfig.Enemies.Hydra.RespawnTime) {
+                        // Respawn
+                        hydraHead.state = 'ACTIVE';
+                        hydraHead.respawnTimer = 0;
+                        const health = enemy.getComponent<HealthComponent>('health');
+                        if (health) health.current = health.max;
+
+                        const sprite = enemy.getComponent<SpriteComponent>('sprite');
+                        if (sprite) sprite.sprite.alpha = 1.0;
+                    }
+                    continue; // Skip other logic if dormant
+                } else {
+                    // Regen
+                    hydraHead.regenTimer += delta / 60;
+                    if (hydraHead.regenTimer >= 1.0) {
+                        hydraHead.regenTimer = 0;
+                        const health = enemy.getComponent<HealthComponent>('health');
+                        if (health && health.current < health.max) {
+                            health.current = Math.min(health.max, health.current + GameConfig.Enemies.Hydra.RegenRate);
+                        }
+                    }
+                }
+            }
+
+            // --- Hydra Body Death Check ---
+            if (enemyComp && enemyComp.type === 'hydra') {
+                let allHeadsDormant = true;
+                const allEntities = this.entityManager.getAllEntities();
+                let headCount = 0;
+                for (const e of allEntities) {
+                    const child = e.getComponent<ChildComponent>('child');
+                    if (child && child.parentId === enemy.id) {
+                        const head = e.getComponent<HydraHeadComponent>('hydraHead');
+                        if (head) {
+                            headCount++;
+                            if (head.state === 'ACTIVE') {
+                                allHeadsDormant = false;
+                                break;
+                            }
+                        }
+                    }
+                }
+
+                if (allHeadsDormant && headCount > 0) {
+                    // Kill Body and All Heads
+                    this.entityManager.removeEntity(enemy.id); // Remove body
+                    for (const e of allEntities) {
+                        const child = e.getComponent<ChildComponent>('child');
+                        if (child && child.parentId === enemy.id) {
+                            this.entityManager.removeEntity(e.id);
+                        }
+                    }
+                    continue;
+                }
+            }
 
             if (transform && enemyComp) {
                 // Child Entity Logic (Guns)
@@ -185,6 +249,7 @@ export class EnemySystem extends System {
                     if (enemyComp.type === 'boss_gun') range = 1000;
                     if (enemyComp.type === 'sniper') range = 1200;
                     if (enemyComp.type === 'spitter') range = 600;
+                    if (enemyComp.type === 'hydra_head') range = 800;
 
                     // Burst Logic
                     if (weapon.isBursting) {
@@ -193,6 +258,7 @@ export class EnemySystem extends System {
                             // Determine projectile radius based on enemy type
                             let radius = 5;
                             if (enemyComp.type === 'boss_gun') radius = 8;
+                            if (enemyComp.type === 'hydra_head') radius = 6;
 
                             // Resolve sourceId (use parent if child)
                             let sourceId = enemy.id;
@@ -216,6 +282,7 @@ export class EnemySystem extends System {
                         if (enemyComp.type === 'boss_gun') radius = 8;
                         if (enemyComp.type === 'sniper') radius = 4;
                         if (enemyComp.type === 'spitter') radius = 6;
+                        if (enemyComp.type === 'hydra_head') radius = 6;
 
                         // Resolve sourceId (use parent if child)
                         let sourceId = enemy.id;

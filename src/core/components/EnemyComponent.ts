@@ -5,9 +5,9 @@ export class EnemyComponent implements Component {
     health: number;
     damage: number;
     speed: number;
-    type: 'swarmer' | 'tank' | 'grunt' | 'scout' | 'boss' | 'boss_gun' | 'sniper' | 'dasher' | 'spitter';
+    type: 'swarmer' | 'tank' | 'grunt' | 'scout' | 'boss' | 'boss_gun' | 'sniper' | 'dasher' | 'spitter' | 'hydra' | 'hydra_head';
 
-    constructor(type: 'swarmer' | 'tank' | 'grunt' | 'scout' | 'boss' | 'boss_gun' | 'sniper' | 'dasher' | 'spitter' = 'grunt', health: number = 10, damage: number = 10, speed: number = 100) {
+    constructor(type: 'swarmer' | 'tank' | 'grunt' | 'scout' | 'boss' | 'boss_gun' | 'sniper' | 'dasher' | 'spitter' | 'hydra' | 'hydra_head' = 'grunt', health: number = 10, damage: number = 10, speed: number = 100) {
         this.type = type;
         this.health = health;
         this.damage = damage;

@@ -16,12 +16,22 @@ export class WaveSystem extends System {
 
     public update(delta: number): void {
         this.spawnTimer += delta;
-        this.totalTime += delta / 60; // Seconds
+        this.totalTime += delta / 60; // Seconds (assuming 60 FPS update)
 
-        // Boss Spawn
-        if (!this.bossSpawned && this.totalTime >= 10) {
+        // Boss Spawn at 20 seconds
+        if (!this.bossSpawned && this.totalTime >= 20) {
             this.spawnBoss();
             this.bossSpawned = true;
+        }
+
+        // Hydra Spawn at 40 seconds (or 10s after boss death? For now hardcode 40s for testing)
+        if (this.totalTime >= 40 && this.totalTime < 41) { // Simple check to spawn once
+            // We need a flag for Hydra too, or just check if it exists. 
+            // For simplicity, let's just add a flag.
+            if (!(this as any).hydraSpawned) {
+                this.spawnHydra();
+                (this as any).hydraSpawned = true;
+            }
         }
 
         // Regular Spawn
@@ -37,11 +47,26 @@ export class WaveSystem extends System {
         const pTransform = player.getComponent<TransformComponent>('transform');
         if (!pTransform) return;
 
-        const x = pTransform.x;
-        const y = pTransform.y - 600;
+        // Spawn Original Boss
+        const x = pTransform.x + 800;
+        const y = pTransform.y;
 
         this.entityFactory.createBoss(x, y);
-        console.log('BOSS SPAWNED via WaveSystem');
+        console.log('BOSS SPAWNED');
+    }
+
+    private spawnHydra(): void {
+        const player = this.entityManager.getAllEntities().find(e => e.hasComponent('playerControl'));
+        if (!player) return;
+        const pTransform = player.getComponent<TransformComponent>('transform');
+        if (!pTransform) return;
+
+        // Spawn Hydra Boss
+        const x = pTransform.x + 800;
+        const y = pTransform.y;
+
+        this.entityFactory.createHydraBoss(x, y);
+        console.log('HYDRA BOSS SPAWNED');
     }
 
     private checkSpawn(): void {

@@ -80,6 +80,19 @@ export const GameConfig = {
                 Color: 0x555555,
                 Weapon: { Damage: 10, Speed: 10, Cooldown: 2000, Burst: 3, Interval: 200 }
             }
+        },
+        Hydra: {
+            Health: 100,
+            RegenRate: 1, // HP per second
+            RespawnTime: 5, // Seconds
+            Radius: 25,
+            Color: 0x00FF00, // Greenish
+            Weapon: {
+                Damage: 10,
+                Speed: 5, // Starts slow
+                Acceleration: 20, // Speeds up
+                Cooldown: 1500
+            }
         }
     },
     World: {

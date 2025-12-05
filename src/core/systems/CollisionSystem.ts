@@ -13,6 +13,8 @@ import { WeaponComponent } from '../components/WeaponComponent';
 import { ExperienceComponent } from '../components/ExperienceComponent';
 import { XPDropComponent } from '../components/XPDropComponent';
 import { ShieldComponent } from '../components/ShieldComponent';
+import { HydraHeadComponent } from '../components/HydraHeadComponent';
+import { ChildComponent } from '../components/ChildComponent';
 import * as PIXI from 'pixi.js';
 
 export class CollisionSystem extends System {
@@ -49,6 +51,9 @@ export class CollisionSystem extends System {
 
                 if (!eTransform || !eCollider || !eHealth) continue;
 
+                const hydraHead = enemy.getComponent<HydraHeadComponent>('hydraHead');
+                if (hydraHead && hydraHead.state === 'DORMANT') continue;
+
                 // Prevent self-damage / friendly fire (same entity or parent/child)
                 if (bComp.sourceId) {
                     if (bComp.sourceId === enemy.id) continue;
@@ -62,16 +67,45 @@ export class CollisionSystem extends System {
                     this.destroyEntity(bullet.id);
 
                     if (eHealth.current <= 0) {
-                        this.spawnAmmoDrop(eTransform.x, eTransform.y);
-                        // Spawn XP based on enemy type
-                        let xpAmount = 10; // Default (Grunt)
-                        if (eComp) {
-                            if (eComp.type === 'swarmer') xpAmount = 5;
-                            if (eComp.type === 'tank') xpAmount = 50;
-                        }
-                        this.spawnXPDrop(eTransform.x, eTransform.y, xpAmount);
+                        const hydraHead = enemy.getComponent<HydraHeadComponent>('hydraHead');
+                        if (hydraHead) {
+                            if (hydraHead.state === 'ACTIVE') {
+                                hydraHead.state = 'DORMANT';
+                                hydraHead.respawnTimer = 0;
 
-                        this.destroyEntity(enemy.id);
+                                // Visual feedback
+                                const sprite = enemy.getComponent<SpriteComponent>('sprite');
+                                if (sprite) sprite.sprite.alpha = 0.2;
+
+                                // Synchronize Respawn: Reset timer for ALL dormant heads of this Hydra
+                                const childComp = enemy.getComponent<ChildComponent>('child');
+                                if (childComp) {
+                                    const parentId = childComp.parentId;
+                                    const allEntities = this.entityManager.getAllEntities();
+                                    for (const e of allEntities) {
+                                        const c = e.getComponent<ChildComponent>('child');
+                                        if (c && c.parentId === parentId) {
+                                            const h = e.getComponent<HydraHeadComponent>('hydraHead');
+                                            if (h && h.state === 'DORMANT') {
+                                                h.respawnTimer = 0; // Reset timer
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        } else {
+                            this.spawnAmmoDrop(eTransform.x, eTransform.y);
+                            // Spawn XP based on enemy type
+                            let xpAmount = 10; // Default (Grunt)
+                            if (eComp) {
+                                if (eComp.type === 'swarmer') xpAmount = 5;
+                                if (eComp.type === 'tank') xpAmount = 50;
+                                if (eComp.type === 'boss') xpAmount = 500;
+                                if (eComp.type === 'hydra_head') xpAmount = 100;
+                            }
+                            this.spawnXPDrop(eTransform.x, eTransform.y, xpAmount);
+                            this.destroyEntity(enemy.id);
+                        }
                     }
                     break;
                 }

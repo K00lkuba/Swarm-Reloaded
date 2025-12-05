@@ -18,6 +18,7 @@ import { EnemyComponent } from './components/EnemyComponent';
 import { BulletComponent } from './components/BulletComponent';
 import { ChildComponent } from './components/ChildComponent';
 import { HealthBarComponent } from './components/HealthBarComponent';
+import { HydraHeadComponent } from './components/HydraHeadComponent';
 
 export class EntityFactory {
     private entityManager: IEntityManager;
@@ -226,6 +227,54 @@ export class EntityFactory {
         gun.addComponent(new SpriteComponent(g));
     }
 
+    public createHydraBoss(x: number, y: number): Entity {
+        const config = GameConfig.Enemies.Hydra;
+        const body = this.entityManager.createEntity();
+
+        // Central Body (Invisible or Core)
+        body.addComponent(new TransformComponent(x, y));
+        body.addComponent(new MotionComponent(0, 1, 200));
+        body.addComponent(new EnemyComponent('hydra', 1000, 0, 1)); // High health, slow, dummy
+        // No collider on body, only heads? Or maybe body is the anchor.
+        // Let's make body invisible anchor for now.
+
+        // Heads
+        this.createHydraHead(body.id, 0, -50);  // Top
+        this.createHydraHead(body.id, -40, 20); // Bottom Left
+        this.createHydraHead(body.id, 40, 20);  // Bottom Right
+
+        return body;
+    }
+
+    private createHydraHead(parentId: string, offsetX: number, offsetY: number): void {
+        const config = GameConfig.Enemies.Hydra;
+        const head = this.entityManager.createEntity();
+
+        head.addComponent(new TransformComponent(0, 0));
+        head.addComponent(new ChildComponent(parentId, offsetX, offsetY));
+        head.addComponent(new EnemyComponent('hydra_head', config.Health, 10, 0));
+        head.addComponent(new ColliderComponent(config.Radius, 'enemy'));
+        head.addComponent(new HealthComponent(config.Health));
+        head.addComponent(new HealthBarComponent(40, 5, -30));
+        head.addComponent(new HydraHeadComponent(parentId));
+
+        // Weapon (Accelerating Projectiles)
+        const weapon = new WeaponComponent(100, config.Weapon.Damage, config.Weapon.Speed, config.Weapon.Cooldown);
+        // We'll handle acceleration in EnemySystem when firing
+        head.addComponent(weapon);
+
+        const g = new PIXI.Graphics();
+        g.circle(0, 0, config.Radius);
+        g.fill(config.Color); // Green
+        // Add eyes
+        g.circle(-8, -5, 3);
+        g.circle(8, -5, 3);
+        g.fill(0xFF0000); // Red eyes
+
+        this.worldContainer.addChild(g);
+        head.addComponent(new SpriteComponent(g));
+    }
+
     public createBullet(transform: TransformComponent, weapon: WeaponComponent, dx: number, dy: number, radius: number, angleOffset: number, sourceId: string): void {
         const bullet = this.entityManager.createEntity();
 
@@ -242,6 +291,22 @@ export class EntityFactory {
         const motion = new MotionComponent(0, 1, 1000);
         motion.velocityX = vx;
         motion.velocityY = vy;
+
+        // Acceleration logic for Hydra bullets
+        if (sourceId) {
+            const source = this.entityManager.getEntity(sourceId);
+            if (source) {
+                // Check if source is Hydra Body or Head
+                const enemyComp = source.getComponent<EnemyComponent>('enemy');
+                const hydraHead = source.getComponent<HydraHeadComponent>('hydraHead');
+
+                if ((enemyComp && enemyComp.type === 'hydra') || hydraHead) {
+                    motion.acceleration = GameConfig.Enemies.Hydra.Weapon.Acceleration;
+                    motion.maxSpeed = 30; // Higher max speed
+                }
+            }
+        }
+
         bullet.addComponent(motion);
 
         bullet.addComponent(new BulletComponent(weapon.damage, 'enemy', sourceId));
