@@ -98,23 +98,43 @@ export class EnemySystem extends System {
             }
 
             if (transform && enemyComp) {
-                // Child Entity Logic (Guns)
+                // Child Entity Logic (Guns and Hydra Heads)
                 if (childComp) {
                     const parent = this.entityManager.getEntity(childComp.parentId);
                     if (parent) {
                         const pTrans = parent.getComponent<TransformComponent>('transform');
                         if (pTrans) {
-                            // Rotate offset based on parent rotation
-                            const cos = Math.cos(pTrans.rotation - Math.PI / 2); // Adjust for sprite orientation
-                            const sin = Math.sin(pTrans.rotation - Math.PI / 2);
+                            // Check if this is a Hydra head
+                            const hydraHead = enemy.getComponent<HydraHeadComponent>('hydraHead');
 
-                            // Apply rotation to offset
-                            const rotX = childComp.offsetX * cos - childComp.offsetY * sin;
-                            const rotY = childComp.offsetX * sin + childComp.offsetY * cos;
+                            if (hydraHead) {
+                                // Hydra heads: stay in a LINE PERPENDICULAR to facing direction
+                                // offsetX = horizontal spread (perpendicular to movement)
+                                // offsetY = distance in front of body (toward player)
+                                const angle = pTrans.rotation;
 
-                            transform.x = pTrans.x + rotX;
-                            transform.y = pTrans.y + rotY;
-                            transform.rotation = pTrans.rotation;
+                                // Forward direction (toward player)
+                                const forwardX = Math.cos(angle - Math.PI / 2);
+                                const forwardY = Math.sin(angle - Math.PI / 2);
+
+                                // Right direction (perpendicular)
+                                const rightX = Math.cos(angle);
+                                const rightY = Math.sin(angle);
+
+                                // Position: forward by offsetY, spread by offsetX perpendicular
+                                transform.x = pTrans.x + forwardX * childComp.offsetY + rightX * childComp.offsetX;
+                                transform.y = pTrans.y + forwardY * childComp.offsetY + rightY * childComp.offsetX;
+                                transform.rotation = pTrans.rotation;
+                            } else {
+                                // Regular child: rotate offset with parent
+                                const cos = Math.cos(pTrans.rotation - Math.PI / 2);
+                                const sin = Math.sin(pTrans.rotation - Math.PI / 2);
+                                const rotX = childComp.offsetX * cos - childComp.offsetY * sin;
+                                const rotY = childComp.offsetX * sin + childComp.offsetY * cos;
+                                transform.x = pTrans.x + rotX;
+                                transform.y = pTrans.y + rotY;
+                                transform.rotation = pTrans.rotation;
+                            }
                         }
                     } else {
                         // Parent dead, destroy child
@@ -137,10 +157,11 @@ export class EnemySystem extends System {
 
                     if (distance > 0) {
                         let shouldMove = true;
-                        // Stop range logic
+                        // Stop range logic (Hydra handles its own distance in movement block)
                         if (enemyComp.type === 'grunt' && distance < 300) shouldMove = false;
                         if (enemyComp.type === 'sniper' && distance < 700) shouldMove = false;
                         if (enemyComp.type === 'spitter' && distance < 400) shouldMove = false;
+                        // Hydra always moves - it handles retreat/approach in its own movement block
 
                         if (shouldMove) {
                             if (enemyComp.type === 'scout') {
@@ -193,6 +214,40 @@ export class EnemySystem extends System {
                                     motion.velocityX = (dx / distance) * enemyComp.speed * 0.2;
                                     motion.velocityY = (dy / distance) * enemyComp.speed * 0.2;
                                 }
+                            } else if (enemyComp.type === 'hydra') {
+                                // Hydra: Maintains distance, retreats if player gets too close
+                                const desiredDist = 230; // Preferred distance from player
+                                const retreatThreshold = 170; // Start retreating below this
+
+                                const time = Date.now();
+                                const perpX = -dy / distance;
+                                const perpY = dx / distance;
+
+                                // Complex swaying: Fast primary sway + slow secondary drift
+                                const sway1 = Math.sin(time / 800) * 4.0;  // Fast, wide sway
+                                const sway2 = Math.sin(time / 2300) * 2.0; // Slow, varying offset
+                                const totalSway = (sway1 + sway2) * enemyComp.speed; // Scale with speed
+
+                                let moveX = 0;
+                                let moveY = 0;
+
+                                if (distance < retreatThreshold) {
+                                    // Smooth retreat: Faster as you get closer to avoid sputtering
+                                    // Scale from 0.5x (at threshold) to 4.0x (at 0 distance)
+                                    const urgency = 1.0 - (distance / retreatThreshold);
+                                    const speedMult = 0.5 + (urgency * 3.5);
+
+                                    moveX = -(dx / distance) * enemyComp.speed * speedMult;
+                                    moveY = -(dy / distance) * enemyComp.speed * speedMult;
+                                } else if (distance > desiredDist + 50) {
+                                    // Too far - approach quickly
+                                    moveX = (dx / distance) * enemyComp.speed * 5;
+                                    moveY = (dy / distance) * enemyComp.speed * 5;
+                                }
+
+                                // Apply movement + significant strafing
+                                motion.velocityX = moveX + perpX * totalSway;
+                                motion.velocityY = moveY + perpY * totalSway;
                             } else if (enemyComp.type === 'boss') {
                                 // Boss Encircling Logic
                                 const desiredDist = 300;

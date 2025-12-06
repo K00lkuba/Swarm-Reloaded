@@ -15,17 +15,33 @@ import { XPDropComponent } from '../components/XPDropComponent';
 import { ShieldComponent } from '../components/ShieldComponent';
 import { HydraHeadComponent } from '../components/HydraHeadComponent';
 import { ChildComponent } from '../components/ChildComponent';
+import { BurningComponent } from '../components/BurningComponent';
+import { SlowComponent } from '../components/SlowComponent';
 import * as PIXI from 'pixi.js';
+import { SoundManager } from '../SoundManager';
+import { Entity } from '../ecs/Entity';
 
 export class CollisionSystem extends System {
     private worldContainer: PIXI.Container;
+    private soundManager: SoundManager;
+    private contactDamageTimer: number = 0;
+    private readonly CONTACT_DAMAGE_INTERVAL = 0.1; // Damage every 0.1 seconds
+    private readonly CONTACT_DAMAGE = 1;
 
-    constructor(entityManager: IEntityManager, worldContainer: PIXI.Container) {
+    constructor(entityManager: IEntityManager, worldContainer: PIXI.Container, soundManager: SoundManager) {
         super(entityManager);
         this.worldContainer = worldContainer;
+        this.soundManager = soundManager;
     }
 
-    public update(_delta: number): void {
+    public update(delta: number): void {
+        // Update contact damage timer
+        this.contactDamageTimer += delta / 60; // Convert to seconds
+        const canDealContactDamage = this.contactDamageTimer >= this.CONTACT_DAMAGE_INTERVAL;
+        if (canDealContactDamage) {
+            this.contactDamageTimer = 0;
+        }
+
         const entities = this.entityManager.getAllEntities();
 
         const bullets = entities.filter(e => e.hasComponent('bullet'));
@@ -64,6 +80,19 @@ export class CollisionSystem extends System {
 
                 if (this.checkCollision(bTransform, bCollider, eTransform, eCollider)) {
                     eHealth.current -= bComp.damage;
+
+                    // Apply special effects from bullet
+                    if (bComp.fireChance && Math.random() < bComp.fireChance) {
+                        if (!enemy.hasComponent('burning')) {
+                            enemy.addComponent(new BurningComponent(3, 4)); // 3 DPS for 4 seconds
+                        }
+                    }
+                    if (bComp.slowChance && Math.random() < bComp.slowChance) {
+                        if (!enemy.hasComponent('slow')) {
+                            enemy.addComponent(new SlowComponent(bComp.slowAmount || 0.5, 3)); // 50% slow for 3 seconds
+                        }
+                    }
+
                     this.destroyEntity(bullet.id);
 
                     if (eHealth.current <= 0) {
@@ -77,19 +106,52 @@ export class CollisionSystem extends System {
                                 const sprite = enemy.getComponent<SpriteComponent>('sprite');
                                 if (sprite) sprite.sprite.alpha = 0.2;
 
-                                // Synchronize Respawn: Reset timer for ALL dormant heads of this Hydra
+                                // Get all sibling heads
                                 const childComp = enemy.getComponent<ChildComponent>('child');
                                 if (childComp) {
                                     const parentId = childComp.parentId;
                                     const allEntities = this.entityManager.getAllEntities();
+
+                                    // Count heads and reset ALL dormant timers
+                                    let headCount = 0;
+                                    let dormantCount = 0;
+                                    const headEntities: Entity[] = [];
+
                                     for (const e of allEntities) {
                                         const c = e.getComponent<ChildComponent>('child');
                                         if (c && c.parentId === parentId) {
                                             const h = e.getComponent<HydraHeadComponent>('hydraHead');
-                                            if (h && h.state === 'DORMANT') {
-                                                h.respawnTimer = 0; // Reset timer
+                                            if (h) {
+                                                headCount++;
+                                                headEntities.push(e);
+                                                if (h.state === 'DORMANT') {
+                                                    dormantCount++;
+                                                    // Reset timer for ALL dormant heads (sync respawn)
+                                                    h.respawnTimer = 0;
+                                                }
                                             }
                                         }
+                                    }
+
+                                    // If all heads are dormant, destroy entire Hydra
+                                    if (headCount > 0 && dormantCount === headCount) {
+                                        // Destroy all heads
+                                        for (const headEntity of headEntities) {
+                                            const headSprite = headEntity.getComponent<SpriteComponent>('sprite');
+                                            if (headSprite && headSprite.sprite.parent) {
+                                                headSprite.sprite.parent.removeChild(headSprite.sprite);
+                                            }
+                                            this.entityManager.removeEntity(headEntity.id);
+                                        }
+
+                                        // Destroy anchor
+                                        const anchor = this.entityManager.getEntity(parentId);
+                                        if (anchor) {
+                                            this.entityManager.removeEntity(anchor.id);
+                                        }
+
+                                        // Spawn big XP reward
+                                        this.spawnXPDrop(eTransform.x, eTransform.y, 500);
                                     }
                                 }
                             }
@@ -125,12 +187,45 @@ export class CollisionSystem extends System {
                 const eTransform = enemy.getComponent<TransformComponent>('transform');
                 const eCollider = enemy.getComponent<ColliderComponent>('collider');
                 const eComp = enemy.getComponent<EnemyComponent>('enemy');
+                const eHealth = enemy.getComponent<HealthComponent>('health');
+                const eMotion = enemy.getComponent<MotionComponent>('motion');
 
                 if (!eTransform || !eCollider || !eComp) continue;
 
                 if (this.checkCollision(pTransform, pCollider, eTransform, eCollider)) {
-                    this.applyDamage(player, eComp.damage, pHealth, pShield);
-                    this.destroyEntity(enemy.id); // Destroy enemy on impact
+                    // Smooth separation push - push both apart
+                    const dx = pTransform.x - eTransform.x;
+                    const dy = pTransform.y - eTransform.y;
+                    const dist = Math.sqrt(dx * dx + dy * dy) || 1;
+                    const overlap = (pCollider.radius + eCollider.radius) - dist;
+
+                    if (overlap > 0) {
+                        const pushX = (dx / dist) * overlap * 0.5;
+                        const pushY = (dy / dist) * overlap * 0.5;
+
+                        // Push player away
+                        pTransform.x += pushX;
+                        pTransform.y += pushY;
+
+                        // Push enemy away (if it can move)
+                        if (eMotion) {
+                            eTransform.x -= pushX;
+                            eTransform.y -= pushY;
+                        }
+                    }
+
+                    // Contact damage: both take damage every 0.1 seconds
+                    if (canDealContactDamage) {
+                        this.applyDamage(player, this.CONTACT_DAMAGE, pHealth, pShield);
+
+                        // Damage enemy if it has health
+                        if (eHealth) {
+                            eHealth.current -= this.CONTACT_DAMAGE;
+                            if (eHealth.current <= 0) {
+                                this.destroyEntity(enemy.id);
+                            }
+                        }
+                    }
 
                     if (pHealth.current <= 0) {
                         this.triggerGameOver();
@@ -149,6 +244,19 @@ export class CollisionSystem extends System {
 
                     if (this.checkCollision(pTransform, pCollider, bTransform, bCollider)) {
                         this.applyDamage(player, bComp.damage, pHealth, pShield);
+
+                        // Apply special effects from enemy projectiles
+                        if (bComp.fireChance && Math.random() < bComp.fireChance) {
+                            if (!player.hasComponent('burning')) {
+                                player.addComponent(new BurningComponent(5, 4)); // 5 dps for 4 seconds
+                            }
+                        }
+                        if (bComp.slowChance && Math.random() < bComp.slowChance) {
+                            if (!player.hasComponent('slow')) {
+                                player.addComponent(new SlowComponent(bComp.slowAmount || 0.5, 3)); // 50% slow for 3 seconds
+                            }
+                        }
+
                         this.destroyEntity(bullet.id);
 
                         if (pHealth.current <= 0) {
@@ -237,6 +345,9 @@ export class CollisionSystem extends System {
     private applyDamage(_entity: any, damage: number, health: HealthComponent, shield?: ShieldComponent): void {
         // Invulnerability check
         if (health.invulnerable) return;
+
+        // Play damage sound
+        this.soundManager.playDamageSound();
 
         if (shield && shield.current > 0) {
             shield.lastHitTime = Date.now() / 1000;

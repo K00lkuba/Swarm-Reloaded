@@ -78,13 +78,38 @@ export class EntityFactory {
         gun.fill(0xff0000);
         playerContainer.addChild(gun);
 
-        // Halos
+        // Halos Container (toggleable with Q key, starts hidden)
+        const halosContainer = new PIXI.Container();
+        halosContainer.label = 'halos';
+        halosContainer.visible = false; // Start hidden, toggle with Q
+
         const halos = new PIXI.Graphics();
-        halos.circle(0, 0, 150);
-        halos.circle(0, 0, 300);
-        halos.circle(0, 0, 450);
-        halos.stroke({ width: 4, color: 0x00FFFF, alpha: 0.8 });
-        playerContainer.addChild(halos);
+        const ringRadii = [150, 300, 450];
+
+        ringRadii.forEach(radius => {
+            halos.circle(0, 0, radius);
+        });
+        halos.stroke({ width: 2, color: 0x00FFFF, alpha: 0.5 });
+        halosContainer.addChild(halos);
+
+        // Distance Labels at bottom of each ring
+        ringRadii.forEach(radius => {
+            const label = new PIXI.Text({
+                text: `-- ${radius} --`,
+                style: {
+                    fontFamily: 'Courier New',
+                    fontSize: 14,
+                    fill: 0x00FFFF,
+                    align: 'center'
+                }
+            });
+            label.anchor.set(0.5, 0);
+            label.x = 0;
+            label.y = radius + 5; // Position just below the ring
+            halosContainer.addChild(label);
+        });
+
+        playerContainer.addChild(halosContainer);
 
         this.worldContainer.addChild(playerContainer);
         player.addComponent(new SpriteComponent(playerContainer));
@@ -127,6 +152,7 @@ export class EntityFactory {
         enemy.addComponent(new EnemyComponent(type, config.Health, config.Damage, config.Speed));
         enemy.addComponent(new ColliderComponent(config.Radius, 'enemy'));
         enemy.addComponent(new HealthComponent(config.Health));
+        enemy.addComponent(new HealthBarComponent(25, 3, -config.Radius - 8)); // Small health bar above enemy
 
         if (config.Weapon) {
             enemy.addComponent(new WeaponComponent(100, config.Weapon.Damage, config.Weapon.Speed, config.Weapon.Cooldown));
@@ -228,25 +254,26 @@ export class EntityFactory {
     }
 
     public createHydraBoss(x: number, y: number): Entity {
-        const config = GameConfig.Enemies.Hydra;
-        const body = this.entityManager.createEntity();
+        const anchor = this.entityManager.createEntity();
 
-        // Central Body (Invisible or Core)
-        body.addComponent(new TransformComponent(x, y));
-        body.addComponent(new MotionComponent(0, 1, 200));
-        body.addComponent(new EnemyComponent('hydra', 1000, 0, 1)); // High health, slow, dummy
-        // No collider on body, only heads? Or maybe body is the anchor.
-        // Let's make body invisible anchor for now.
+        // Invisible anchor point - heads follow this
+        anchor.addComponent(new TransformComponent(x, y));
+        anchor.addComponent(new MotionComponent(0, 1, 200));
+        anchor.addComponent(new EnemyComponent('hydra', 1000, 0, 1)); // Anchor entity only
+        // No ColliderComponent - anchor is not targetable
+        // No HealthComponent - only heads have health
+        // No SpriteComponent - completely invisible
 
-        // Heads
-        this.createHydraHead(body.id, 0, -50);  // Top
-        this.createHydraHead(body.id, -40, 20); // Bottom Left
-        this.createHydraHead(body.id, 40, 20);  // Bottom Right
+        // Heads in front of anchor (negative Y = toward player)
+        // All 3 heads at same distance, spread horizontally
+        this.createHydraHead(anchor.id, -50, -60, 'fire');   // Left - Fire
+        this.createHydraHead(anchor.id, 0, -70, 'earth');    // Center - Earth
+        this.createHydraHead(anchor.id, 50, -60, 'ice');     // Right - Ice
 
-        return body;
+        return anchor;
     }
 
-    private createHydraHead(parentId: string, offsetX: number, offsetY: number): void {
+    private createHydraHead(parentId: string, offsetX: number, offsetY: number, element: 'earth' | 'fire' | 'ice'): void {
         const config = GameConfig.Enemies.Hydra;
         const head = this.entityManager.createEntity();
 
@@ -256,20 +283,74 @@ export class EntityFactory {
         head.addComponent(new ColliderComponent(config.Radius, 'enemy'));
         head.addComponent(new HealthComponent(config.Health));
         head.addComponent(new HealthBarComponent(40, 5, -30));
-        head.addComponent(new HydraHeadComponent(parentId));
+        head.addComponent(new HydraHeadComponent(parentId, element));
 
-        // Weapon (Accelerating Projectiles)
-        const weapon = new WeaponComponent(100, config.Weapon.Damage, config.Weapon.Speed, config.Weapon.Cooldown);
-        // We'll handle acceleration in EnemySystem when firing
+        // Configure weapon based on element
+        let damage = 10;
+        let cooldown = 1500;
+        let bulletSpeed = 5;
+        let fireChance = 0;
+        let slowChance = 0;
+        let color = 0x00FF00;
+
+        switch (element) {
+            case 'earth':
+                damage = 40;
+                cooldown = 2500; // Slower fire rate
+                bulletSpeed = 3; // Larger, slower projectile
+                color = 0x8B4513; // Brown
+                break;
+            case 'fire':
+                damage = 10;
+                cooldown = 1200;
+                bulletSpeed = 6;
+                fireChance = 1.0; // 100% chance to ignite (5 dps, 4 sec)
+                color = 0xFF4500; // Orange-red
+                break;
+            case 'ice':
+                damage = 10;
+                cooldown = 1200;
+                bulletSpeed = 6;
+                slowChance = 1.0; // 100% chance to slow player
+                color = 0x00FFFF; // Cyan
+                break;
+        }
+
+        const weapon = new WeaponComponent(100, bulletSpeed, damage, cooldown);
+        weapon.fireChance = fireChance;
+        weapon.slowChance = slowChance;
+        weapon.slowAmount = 0.5; // 50% slow
         head.addComponent(weapon);
 
+        // Dragon head shape
         const g = new PIXI.Graphics();
-        g.circle(0, 0, config.Radius);
-        g.fill(config.Color); // Green
-        // Add eyes
-        g.circle(-8, -5, 3);
-        g.circle(8, -5, 3);
-        g.fill(0xFF0000); // Red eyes
+        const headSize = element === 'earth' ? 28 : 22;
+
+        // Main head (elongated oval/diamond pointing forward)
+        g.moveTo(0, -headSize * 1.3); // Snout tip
+        g.lineTo(headSize * 0.6, -headSize * 0.3); // Right cheek
+        g.lineTo(headSize * 0.5, headSize * 0.5); // Right jaw
+        g.lineTo(0, headSize * 0.7); // Chin
+        g.lineTo(-headSize * 0.5, headSize * 0.5); // Left jaw
+        g.lineTo(-headSize * 0.6, -headSize * 0.3); // Left cheek
+        g.closePath();
+        g.fill(color);
+
+        // Horns
+        g.moveTo(-headSize * 0.4, -headSize * 0.2);
+        g.lineTo(-headSize * 0.8, -headSize * 0.8);
+        g.lineTo(-headSize * 0.3, -headSize * 0.4);
+        g.fill(color);
+
+        g.moveTo(headSize * 0.4, -headSize * 0.2);
+        g.lineTo(headSize * 0.8, -headSize * 0.8);
+        g.lineTo(headSize * 0.3, -headSize * 0.4);
+        g.fill(color);
+
+        // Eyes (glowing)
+        g.circle(-headSize * 0.25, -headSize * 0.15, 4);
+        g.circle(headSize * 0.25, -headSize * 0.15, 4);
+        g.fill(0xFFFF00); // Yellow glowing eyes
 
         this.worldContainer.addChild(g);
         head.addComponent(new SpriteComponent(g));
@@ -309,7 +390,14 @@ export class EntityFactory {
 
         bullet.addComponent(motion);
 
-        bullet.addComponent(new BulletComponent(weapon.damage, 'enemy', sourceId));
+        bullet.addComponent(new BulletComponent(
+            weapon.damage,
+            'enemy',
+            sourceId,
+            weapon.fireChance,
+            weapon.slowChance,
+            weapon.slowAmount
+        ));
         bullet.addComponent(new ColliderComponent(radius, 'enemy_bullet'));
 
         const graphics = new PIXI.Graphics();

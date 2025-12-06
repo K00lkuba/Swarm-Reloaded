@@ -10,8 +10,26 @@
 </head>
 
 <body>
+  <!-- Main Menu -->
+  <div id="main-menu"
+    style="display: flex; position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: linear-gradient(135deg, #0a0a1a 0%, #1a0a2e 100%); color: white; flex-direction: column; justify-content: center; align-items: center; z-index: 200;">
+    <h1
+      style="font-family: 'Courier New', Courier, monospace; font-size: 64px; color: #00ffff; text-shadow: 0 0 20px #00ffff, 0 0 40px #00ffff; margin-bottom: 20px;">
+      SWARM RELOAD</h1>
+    <p style="font-family: 'Courier New', Courier, monospace; font-size: 18px; color: #aaa; margin-bottom: 60px;">
+      Survive the endless swarm</p>
+    <div style="display: flex; flex-direction: column; gap: 20px;">
+      <button id="play-game-btn"
+        style="padding: 20px 60px; font-size: 28px; cursor: pointer; background: linear-gradient(90deg, #00ffff, #00aaff); border: none; color: #000; font-family: 'Courier New', Courier, monospace; box-shadow: 0 0 20px #00ffff; transition: transform 0.2s, box-shadow 0.2s;">
+        PLAY GAME</button>
+      <button id="demo-room-btn"
+        style="padding: 20px 60px; font-size: 28px; cursor: pointer; background: linear-gradient(90deg, #ff00ff, #aa00ff); border: none; color: #fff; font-family: 'Courier New', Courier, monospace; box-shadow: 0 0 20px #ff00ff; transition: transform 0.2s, box-shadow 0.2s;">
+        DEMO ROOM</button>
+    </div>
+  </div>
+
   <div id="app"></div>
-  <div id="ui-layer">
+  <div id="ui-layer" style="display: none;">
     <div id="xp-bar-container"
       style="position: absolute; top: 20px; left: 50%; transform: translateX(-50%); width: 50%; height: 20px; background: #333; border: 2px solid #fff;">
       <div id="xp-bar-fill" style="width: 0%; height: 100%; background: #0000ff;"></div>
@@ -28,6 +46,21 @@
     <div id="round-counter"
       style="position: absolute; top: 50px; left: 20px; color: #aaa; font-family: 'Courier New', Courier, monospace; font-size: 18px;">
       Round 1
+    </div>
+    <!-- Demo Room Controls (hidden by default) -->
+    <div id="demo-controls"
+      style="display: none; position: absolute; bottom: 20px; left: 20px; color: white; font-family: 'Courier New', Courier, monospace; font-size: 14px; background: rgba(0,0,0,0.7); padding: 15px; border: 1px solid #00ffff;">
+      <h3 style="margin: 0 0 10px 0; color: #00ffff;">DEMO CONTROLS</h3>
+      <div>1 - Spawn Swarmer</div>
+      <div>2 - Spawn Grunt</div>
+      <div>3 - Spawn Tank</div>
+      <div>4 - Spawn Scout</div>
+      <div>5 - Spawn Sniper</div>
+      <div>6 - Spawn Dasher</div>
+      <div>7 - Spawn Spitter</div>
+      <div>8 - Spawn Boss</div>
+      <div>9 - Spawn Hydra</div>
+      <div>0 - Clear All Enemies</div>
     </div>
   </div>
   <div id="game-over-screen"
@@ -56,6 +89,11 @@
     <div id="stats-content"
       style="background: #222; border: 2px solid #00ffff; padding: 40px; min-width: 400px; font-family: 'Courier New', Courier, monospace; font-size: 20px; display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
       <!-- Stats injected here -->
+    </div>
+    <div style="margin-top: 30px; display: flex; gap: 20px;">
+      <button id="return-to-menu-btn"
+        style="padding: 15px 30px; font-size: 18px; cursor: pointer; background: #ff4444; border: none; color: #fff; font-family: 'Courier New', Courier, monospace; box-shadow: 0 0 10px #ff4444;">
+        RETURN TO MENU</button>
     </div>
     <p style="margin-top: 20px; color: #aaa; font-family: 'Courier New', Courier, monospace;">Press TAB to Close</p>
   </div>

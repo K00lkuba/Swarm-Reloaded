@@ -128,6 +128,31 @@ export class UpgradeManager {
                     xp.pickupRadius *= 1.5;
                 }
             }
+        },
+        {
+            id: 'cryo_rounds',
+            name: 'Cryo Rounds',
+            description: 'Bullets slow enemies by 50%',
+            rarity: 'rare',
+            apply: (entity: Entity) => {
+                const weapon = entity.getComponent<WeaponComponent>('weapon');
+                if (weapon) {
+                    weapon.slowChance = 1.0; // 100% chance to slow
+                    weapon.slowAmount = 0.5; // 50% slower
+                }
+            }
+        },
+        {
+            id: 'incendiary_rounds',
+            name: 'Incendiary Rounds',
+            description: 'Bullets set enemies on fire (3 DPS for 4s)',
+            rarity: 'rare',
+            apply: (entity: Entity) => {
+                const weapon = entity.getComponent<WeaponComponent>('weapon');
+                if (weapon) {
+                    weapon.fireChance = 1.0; // 100% chance to ignite
+                }
+            }
         }
     ];
 

@@ -14,6 +14,9 @@ export class SpriteSystem extends System {
                 spriteComp.sprite.x = transform.x;
                 spriteComp.sprite.y = transform.y;
                 spriteComp.sprite.rotation = transform.rotation;
+
+                // Depth sorting - higher Y (closer to bottom/front) renders on top
+                spriteComp.sprite.zIndex = transform.y;
             }
         }
     }

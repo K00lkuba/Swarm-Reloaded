@@ -7,21 +7,18 @@ import { Constants } from './core/Constants';
 import { UpgradeManager } from './core/UpgradeManager';
 
 // Components
-// Components
 import { TransformComponent } from './core/components/TransformComponent';
 import { MotionComponent } from './core/components/MotionComponent';
-import { PlayerControlComponent } from './core/components/PlayerControlComponent';
 import { WeaponComponent } from './core/components/WeaponComponent';
-import { ColliderComponent } from './core/components/ColliderComponent';
 import { HealthComponent } from './core/components/HealthComponent';
 import { ExperienceComponent } from './core/components/ExperienceComponent';
-import { BackgroundComponent } from './core/components/BackgroundComponent';
 import { ShieldComponent } from './core/components/ShieldComponent';
 
 // Systems
 import { RenderSystem } from './core/systems/RenderSystem';
 import { CameraSystem } from './core/systems/CameraSystem';
 import { MovementSystem } from './core/systems/MovementSystem';
+import { SoundManager } from './core/SoundManager';
 import { PlayerControlSystem } from './core/systems/PlayerControlSystem';
 import { SpriteSystem } from './core/systems/SpriteSystem';
 import { WaveSystem } from './core/systems/WaveSystem';
@@ -34,13 +31,21 @@ import { LootSystem } from './core/systems/LootSystem';
 
 console.log('Swarm Reload initializing...');
 
+// Game Mode
+type GameMode = 'menu' | 'game' | 'demo';
+let currentMode: GameMode = 'menu';
+
 const app = new PIXI.Application();
 const entityManager = new EntityManager();
 const inputManager = new InputManager();
 const gameLoop = new GameLoop(app);
 const upgradeManager = new UpgradeManager();
 
-async function init() {
+// Entity factory reference for demo mode
+let entityFactory: EntityFactory | null = null;
+let waveSystem: WaveSystem | null = null;
+
+async function initApp() {
     await app.init({
         resizeTo: window,
         backgroundColor: Constants.BACKGROUND_COLOR
@@ -48,6 +53,30 @@ async function init() {
 
     document.getElementById('app')?.appendChild(app.canvas);
 
+    // Setup menu button handlers
+    document.getElementById('play-game-btn')?.addEventListener('click', () => startGame('game'));
+    document.getElementById('demo-room-btn')?.addEventListener('click', () => startGame('demo'));
+    document.getElementById('return-to-menu-btn')?.addEventListener('click', () => window.location.reload());
+}
+
+async function startGame(mode: GameMode) {
+    currentMode = mode;
+
+    // Hide menu, show UI
+    document.getElementById('main-menu')!.style.display = 'none';
+    document.getElementById('ui-layer')!.style.display = 'block';
+
+    // Show/hide demo controls
+    const demoControls = document.getElementById('demo-controls');
+    if (demoControls) {
+        demoControls.style.display = mode === 'demo' ? 'block' : 'none';
+    }
+
+    // Hide round info in demo mode
+    if (mode === 'demo') {
+        document.getElementById('round-timer')!.style.display = 'none';
+        document.getElementById('round-counter')!.style.display = 'none';
+    }
     // --- UI Overlay ---
     const uiLayer = document.getElementById('ui-layer');
     if (uiLayer) {
@@ -86,28 +115,35 @@ async function init() {
     }
 
     // --- Initialize Systems ---
+    const soundManager = new SoundManager();
     const renderSystem = new RenderSystem(entityManager, app);
-    const entityFactory = new EntityFactory(entityManager, renderSystem.getWorldContainer(), app);
+    entityFactory = new EntityFactory(entityManager, renderSystem.getWorldContainer(), app);
 
     const cameraSystem = new CameraSystem(entityManager, renderSystem.getWorldContainer(), app, inputManager);
     const movementSystem = new MovementSystem(entityManager);
-    const playerControlSystem = new PlayerControlSystem(entityManager, inputManager, renderSystem.getWorldContainer());
+    const playerControlSystem = new PlayerControlSystem(entityManager, inputManager, renderSystem.getWorldContainer(), soundManager);
     const spriteSystem = new SpriteSystem(entityManager);
     const enemySystem = new EnemySystem(entityManager, entityFactory);
-    const waveSystem = new WaveSystem(entityManager, entityFactory);
-    const collisionSystem = new CollisionSystem(entityManager, renderSystem.getWorldContainer());
+    waveSystem = new WaveSystem(entityManager, entityFactory);
+    const collisionSystem = new CollisionSystem(entityManager, renderSystem.getWorldContainer(), soundManager);
     const backgroundSystem = new BackgroundSystem(entityManager, app, renderSystem.getWorldContainer());
     const shieldSystem = new ShieldSystem(entityManager);
     const lootSystem = new LootSystem(entityManager);
+    const { StatusEffectSystem } = await import('./core/systems/StatusEffectSystem');
+    const statusEffectSystem = new StatusEffectSystem(entityManager);
 
     entityManager.addSystem(playerControlSystem);
     entityManager.addSystem(movementSystem);
     entityManager.addSystem(spriteSystem);
     entityManager.addSystem(enemySystem);
-    entityManager.addSystem(waveSystem);
+    // Only add wave system in normal game mode (not demo)
+    if (currentMode === 'game') {
+        entityManager.addSystem(waveSystem!);
+    }
     entityManager.addSystem(collisionSystem);
     entityManager.addSystem(shieldSystem);
     entityManager.addSystem(lootSystem);
+    entityManager.addSystem(statusEffectSystem);
     entityManager.addSystem(cameraSystem);
     entityManager.addSystem(backgroundSystem); // Update background before rendering
     entityManager.addSystem(renderSystem);
@@ -249,19 +285,21 @@ async function init() {
             }
         }
 
-        // Update Round UI
-        const roundTimerEl = document.getElementById('round-timer');
-        const roundCounterEl = document.getElementById('round-counter');
+        // Update Round UI (only in game mode)
+        if (waveSystem && currentMode === 'game') {
+            const roundTimerEl = document.getElementById('round-timer');
+            const roundCounterEl = document.getElementById('round-counter');
 
-        if (roundTimerEl) {
-            // Timer counts up to 30 (resets every round)
-            const minutes = Math.floor(waveSystem.roundTimer / 60);
-            const secs = Math.floor(waveSystem.roundTimer % 60);
-            roundTimerEl.innerText = `${minutes.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
-        }
+            if (roundTimerEl) {
+                // Timer counts up
+                const minutes = Math.floor(waveSystem.roundTimer / 60);
+                const secs = Math.floor(waveSystem.roundTimer % 60);
+                roundTimerEl.innerText = `${minutes.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+            }
 
-        if (roundCounterEl) {
-            roundCounterEl.innerText = `Round ${waveSystem.currentRound}`;
+            if (roundCounterEl) {
+                roundCounterEl.innerText = `Round ${waveSystem.currentRound}`;
+            }
         }
     });
 
@@ -374,8 +412,9 @@ async function init() {
         }
     });
 
-    // Invulnerability Toggle (Z key)
+    // Controls & Demo Keys
     window.addEventListener('keydown', (e) => {
+        // Invulnerability Toggle (Z key)
         if (e.code === 'KeyZ') {
             const health = player.getComponent<HealthComponent>('health');
             if (health) {
@@ -383,9 +422,96 @@ async function init() {
                 console.log(`Invulnerability: ${health.invulnerable ? 'ON' : 'OFF'}`);
             }
         }
+        // Level Up Cheat (X key)
+        if (e.code === 'KeyX') {
+            const xp = player.getComponent<ExperienceComponent>('experience');
+            if (xp) {
+                xp.level++;
+                console.log(`Cheated to Level ${xp.level}`);
+                window.dispatchEvent(new CustomEvent('levelup', { detail: { level: xp.level } }));
+            }
+        }
+        // Range Rings Toggle (Q key)
+        if (e.code === 'KeyQ') {
+            const sprite = player.getComponent<any>('sprite');
+            if (sprite && sprite.sprite) {
+                const container = sprite.sprite as PIXI.Container;
+                const halos = container.getChildByLabel('halos');
+                if (halos) {
+                    halos.visible = !halos.visible;
+                    console.log(`Range Rings: ${halos.visible ? 'ON' : 'OFF'}`);
+                }
+            }
+        }
+
+        // Demo Room Controls (number keys)
+        if (currentMode === 'demo' && entityFactory) {
+            const pTransform = player.getComponent<TransformComponent>('transform');
+            if (!pTransform) return;
+
+            // Spawn enemies 500 units away in a random direction
+            const angle = Math.random() * Math.PI * 2;
+            const distance = 500;
+            const spawnX = pTransform.x + Math.cos(angle) * distance;
+            const spawnY = pTransform.y + Math.sin(angle) * distance;
+
+            switch (e.code) {
+                case 'Digit1':
+                    entityFactory.createEnemy('swarmer', spawnX, spawnY);
+                    console.log('Spawned Swarmer');
+                    break;
+                case 'Digit2':
+                    entityFactory.createEnemy('grunt', spawnX, spawnY);
+                    console.log('Spawned Grunt');
+                    break;
+                case 'Digit3':
+                    entityFactory.createEnemy('tank', spawnX, spawnY);
+                    console.log('Spawned Tank');
+                    break;
+                case 'Digit4':
+                    entityFactory.createEnemy('scout', spawnX, spawnY);
+                    console.log('Spawned Scout');
+                    break;
+                case 'Digit5':
+                    entityFactory.createEnemy('sniper', spawnX, spawnY);
+                    console.log('Spawned Sniper');
+                    break;
+                case 'Digit6':
+                    entityFactory.createEnemy('dasher', spawnX, spawnY);
+                    console.log('Spawned Dasher');
+                    break;
+                case 'Digit7':
+                    entityFactory.createEnemy('spitter', spawnX, spawnY);
+                    console.log('Spawned Spitter');
+                    break;
+                case 'Digit8':
+                    entityFactory.createBoss(spawnX, spawnY);
+                    console.log('Spawned Boss');
+                    break;
+                case 'Digit9':
+                    entityFactory.createHydraBoss(spawnX, spawnY);
+                    console.log('Spawned Hydra');
+                    break;
+                case 'Digit0':
+                    // Clear all enemies
+                    const enemies = entityManager.getAllEntities().filter(e => e.hasComponent('enemy'));
+                    enemies.forEach(enemy => entityManager.removeEntity(enemy.id));
+                    console.log(`Cleared ${enemies.length} enemies`);
+                    break;
+            }
+        }
     });
+
+    // Enable invulnerability by default in demo mode
+    if (currentMode === 'demo') {
+        const health = player.getComponent<HealthComponent>('health');
+        if (health) {
+            health.invulnerable = true;
+            console.log('Demo Mode: Invulnerability enabled by default');
+        }
+    }
 
     gameLoop.start();
 }
 
-init();
+initApp();

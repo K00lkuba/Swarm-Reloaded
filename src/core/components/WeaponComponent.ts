@@ -22,6 +22,11 @@ export class WeaponComponent implements Component {
     reloadTimer: number;
     reloadDuration: number;
 
+    // Special Effects
+    fireChance: number = 0; // Chance to apply burning DOT (0-1)
+    slowChance: number = 0; // Chance to apply slow (0-1)
+    slowAmount: number = 0.5; // Slow multiplier (0.5 = 50% slower)
+
     constructor(maxAmmo: number = 20, bulletSpeed: number = 15, damage: number = 10, cooldown: number = 200) {
         this.maxAmmo = maxAmmo; // Clip size
         this.ammo = maxAmmo;
