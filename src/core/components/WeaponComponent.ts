@@ -27,7 +27,29 @@ export class WeaponComponent implements Component {
     slowChance: number = 0; // Chance to apply slow (0-1)
     slowAmount: number = 0.5; // Slow multiplier (0.5 = 50% slower)
 
-    constructor(maxAmmo: number = 20, bulletSpeed: number = 15, damage: number = 10, cooldown: number = 200) {
+    // Grenade Launcher Properties
+    isGrenade: boolean = false;
+    explosionRadius: number = 0;
+    fuseTime: number = 0;
+
+    // Saw Properties
+    isSaw: boolean = false;
+    sawState: 'READY' | 'OUT' | 'RETURNING' = 'READY';
+    activeSawId: string | null = null;
+    sawMaxRange: number = 500;
+
+    // Boomerang Properties
+    isBoomerang: boolean = false;
+    boomerangLevel: number = 0;
+    activeVolleys: number = 0;
+    maxActiveVolleys: number = 3;
+
+    constructor(
+        maxAmmo: number = 20,
+        bulletSpeed: number = 15,
+        damage: number = 10,
+        cooldown: number = 200
+    ) {
         this.maxAmmo = maxAmmo; // Clip size
         this.ammo = maxAmmo;
         this.maxReserveAmmo = maxAmmo * 2; // Default reserve is 2x clip

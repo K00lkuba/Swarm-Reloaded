@@ -22,6 +22,10 @@ export class CameraSystem extends System {
         this.targetId = entityId;
     }
 
+    public getZoom(): number {
+        return this.zoom;
+    }
+
     public update(_delta: number): void {
         // Zoom Logic
         const wheel = this.inputManager.getWheelDelta();

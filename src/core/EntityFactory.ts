@@ -19,6 +19,7 @@ import { BulletComponent } from './components/BulletComponent';
 import { ChildComponent } from './components/ChildComponent';
 import { HealthBarComponent } from './components/HealthBarComponent';
 import { HydraHeadComponent } from './components/HydraHeadComponent';
+import { UpgradeTreeComponent } from './components/UpgradeTreeComponent';
 
 export class EntityFactory {
     private entityManager: IEntityManager;
@@ -58,6 +59,7 @@ export class EntityFactory {
         player.addComponent(new HealthComponent(config.Health));
         player.addComponent(new ExperienceComponent());
         player.addComponent(new ShieldComponent(0));
+        player.addComponent(new UpgradeTreeComponent());
 
         // Graphics
         const playerContainer = new PIXI.Container();

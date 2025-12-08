@@ -25,8 +25,6 @@
 
 *   **Crit**: 50% chance to deal double damage. Has audible effect
 
-
-
 # Weapon Mutations (Primary Fire Overrides)
 *These upgrades fundamentally change how your main weapon behaves. You can only have one Mutation active at a time.*
 
@@ -56,3 +54,29 @@
 *   **Barrier deploy**: Deploys a small destructible wall that blocks enemy shots but lets yours pass. ABILITY.
 *   **Warp Tiles**: Spawns two portals. You (and enemies) can travel between them. ABILITY.
 *   **Blackout**: Turns off all lights (screen goes dark) except for your flashlight cone. Enemies are stunned/confused during blackout. ABILITY.
+
+# Time & Space (Chrono)
+*Theme: Messing with the game clock.*
+
+*   **Bullet Time**: When you stop moving, time slows down by 50% (Matrix style).
+*   **Deja Vu**: Teleport back to where you were 2 seconds ago, healing any damage taken in that window. ABILITY.
+
+# New Cursed Upgrades
+
+*   **Vampiric Rounds**: Lifesteal 5% of lethal damage.
+
+*   **Overclocked Systems**: All cooldowns are reduced by 50%, but abilities have a 10% chance to fail and go on full cooldown.
+
+# General Upgrades
+
+*   **Kinetic Plating**: +15% Damage Reduction.
+*   **Recycling**: Killing enemies has a 5% chance to refund ammo.
+*   **Emergency Shield**: When HP drops below 20%, gain a temporary shield for 3 seconds (20-second cooldown).
+*   **Adrenaline Rush**: Killing an enemy temporarily increases movement speed by 20% for 5 seconds (stacks up to 3 times).
+
+*   **Rapid Reload**: -25% Reload Time.
+
+*   **Regenerative Hull**: Regenerate 2 HP every 5 seconds.
+*   **Resourcefulness**: Gain 25% more XP and currency from pickups.
+*   **Blast Radius**: +20% Area of Effect size for all explosions and radial abilities.
+

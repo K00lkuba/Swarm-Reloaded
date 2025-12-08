@@ -313,7 +313,7 @@ async function startGame(mode: GameMode) {
 
             if (levelUpScreen && container) {
                 // Generate upgrades first to ensure no errors
-                const upgrades = upgradeManager.getRandomUpgrades(3);
+                const upgrades = upgradeManager.getRandomUpgrades(3, player);
 
                 container.innerHTML = ''; // Clear previous
 
@@ -340,7 +340,7 @@ async function startGame(mode: GameMode) {
                     `;
 
                     card.onclick = () => {
-                        upgradeManager.getUpgrade(upgrade.id)?.apply(player);
+                        upgradeManager.applyUpgrade(player, upgrade.id);
                         console.log(`Applied upgrade: ${upgrade.name}`);
                         levelUpScreen.style.display = 'none';
                         gameLoop.start();

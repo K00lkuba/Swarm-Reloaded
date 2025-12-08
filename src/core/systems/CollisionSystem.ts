@@ -58,6 +58,15 @@ export class CollisionSystem extends System {
 
             if (!bTransform || !bCollider || !bComp) continue;
 
+            // Fuse Logic for Grenades
+            if (bComp.isGrenade) {
+                bComp.fuseTimer -= delta / 60;
+                if (bComp.fuseTimer <= 0) {
+                    this.explode(bullet, bTransform, bComp);
+                    continue; // Bullet destroyed
+                }
+            }
+
             // Allow friendly fire
             for (const enemy of enemies) {
                 const eTransform = enemy.getComponent<TransformComponent>('transform');
@@ -67,34 +76,89 @@ export class CollisionSystem extends System {
 
                 if (!eTransform || !eCollider || !eHealth) continue;
 
-                const hydraHead = enemy.getComponent<HydraHeadComponent>('hydraHead');
-                if (hydraHead && hydraHead.state === 'DORMANT') continue;
-
-                // Prevent self-damage / friendly fire (same entity or parent/child)
-                if (bComp.sourceId) {
-                    if (bComp.sourceId === enemy.id) continue;
-
-                    const eChild = enemy.getComponent<any>('child'); // Use any to avoid import if not imported, or import ChildComponent
-                    if (eChild && eChild.parentId === bComp.sourceId) continue;
-                }
-
+                // Check Collision
                 if (this.checkCollision(bTransform, bCollider, eTransform, eCollider)) {
-                    eHealth.current -= bComp.damage;
 
-                    // Apply special effects from bullet
-                    if (bComp.fireChance && Math.random() < bComp.fireChance) {
-                        if (!enemy.hasComponent('burning')) {
-                            enemy.addComponent(new BurningComponent(3, 4)); // 3 DPS for 4 seconds
-                        }
-                    }
-                    if (bComp.slowChance && Math.random() < bComp.slowChance) {
-                        if (!enemy.hasComponent('slow')) {
-                            enemy.addComponent(new SlowComponent(bComp.slowAmount || 0.5, 3)); // 50% slow for 3 seconds
-                        }
+                    const hydraHead = enemy.getComponent<HydraHeadComponent>('hydraHead');
+                    if (hydraHead && hydraHead.state === 'DORMANT') continue;
+
+                    // Prevent self-damage / friendly fire (same entity or parent/child)
+                    if (bComp.sourceId) {
+                        if (bComp.sourceId === enemy.id) continue;
+
+                        const eChild = enemy.getComponent<any>('child'); // Use any to avoid import if not imported, or import ChildComponent
+                        if (eChild && eChild.parentId === bComp.sourceId) continue;
                     }
 
-                    this.destroyEntity(bullet.id);
+                    // Saw Logic
+                    if (bComp.isSaw) {
+                        const now = Date.now();
+                        const lastHit = bComp.sawHitTimes.get(enemy.id) || 0;
+                        const SAW_HIT_COOLDOWN = 100; // 100ms
 
+                        if (now - lastHit >= SAW_HIT_COOLDOWN) {
+                            eHealth.current -= bComp.damage;
+                            bComp.sawHitTimes.set(enemy.id, now);
+
+                            // Visual feedback
+                            const sprite = enemy.getComponent<SpriteComponent>('sprite');
+                            if (sprite) {
+                                sprite.sprite.tint = 0xff0000;
+                                setTimeout(() => {
+                                    if (sprite && sprite.sprite) sprite.sprite.tint = 0xffffff;
+                                }, 50);
+                            }
+                        }
+                        // Saw does NOT destroy on impact
+                    }
+                    // Boomerang Logic (Pass-through + Damage)
+                    else if (bComp.isBoomerang) {
+                        const now = Date.now();
+                        const lastHit = bComp.sawHitTimes.get(enemy.id) || 0;
+                        const BOOMERANG_HIT_COOLDOWN = 200; // Avoid shotgunning same enemy instantly
+
+                        if (now - lastHit >= BOOMERANG_HIT_COOLDOWN) {
+                            eHealth.current -= bComp.damage;
+                            bComp.sawHitTimes.set(enemy.id, now);
+
+                            // Visual feedback
+                            const sprite = enemy.getComponent<SpriteComponent>('sprite');
+                            if (sprite) {
+                                sprite.sprite.tint = 0x00FFFF; // Cyan hit
+                                setTimeout(() => {
+                                    if (sprite && sprite.sprite) sprite.sprite.tint = 0xffffff;
+                                }, 50);
+                            }
+                        }
+                        // Boomerang does NOT destroy on impact
+                    }
+
+                    // Grenade Logic (Impact)
+                    else if (bComp.isGrenade) {
+                        this.explode(bullet, bTransform, bComp);
+                        // explode destroys bullet
+                    }
+                    // Standard Bullet Logic
+                    else {
+                        // Apply special effects
+                        if (bComp.fireChance && Math.random() < bComp.fireChance) {
+                            if (!enemy.hasComponent('burning')) {
+                                enemy.addComponent(new BurningComponent(3, 4)); // 3 DPS for 4 seconds
+                            }
+                        }
+                        if (bComp.slowChance && Math.random() < bComp.slowChance) {
+                            if (!enemy.hasComponent('slow')) {
+                                enemy.addComponent(new SlowComponent(bComp.slowAmount || 0.5, 3)); // 50% slow for 3 seconds
+                            }
+                        }
+
+                        // Deal Damage
+                        eHealth.current -= bComp.damage;
+
+                        this.destroyEntity(bullet.id);
+                    }
+
+                    // Check Death
                     if (eHealth.current <= 0) {
                         const hydraHead = enemy.getComponent<HydraHeadComponent>('hydraHead');
                         if (hydraHead) {
@@ -169,7 +233,7 @@ export class CollisionSystem extends System {
                             this.destroyEntity(enemy.id);
                         }
                     }
-                    break;
+                    if (!bComp.isSaw) break; // Bullet destroyed, stop checking enemies
                 }
             }
         }
@@ -233,110 +297,155 @@ export class CollisionSystem extends System {
                 }
             }
 
-            // Bullet vs Player (Enemy Bullets)
+            // Bullet vs Player (Enemy Bullets OR Returning Saw)
             for (const bullet of bullets) {
                 const bComp = bullet.getComponent<BulletComponent>('bullet');
-                if (bComp && bComp.ownerId === 'enemy') {
-                    const bTransform = bullet.getComponent<TransformComponent>('transform');
-                    const bCollider = bullet.getComponent<ColliderComponent>('collider');
+                if (!bComp) continue;
 
-                    if (!bTransform || !bCollider) continue;
+                const bTransform = bullet.getComponent<TransformComponent>('transform');
+                const bCollider = bullet.getComponent<ColliderComponent>('collider');
+                if (!bTransform || !bCollider) continue;
 
-                    if (this.checkCollision(pTransform, pCollider, bTransform, bCollider)) {
-                        this.applyDamage(player, bComp.damage, pHealth, pShield);
+                // Handle Returning Saw (Player Bullet)
+                if ((bComp.isSaw || bComp.isBoomerang) && bComp.ownerId === player.id) {
 
-                        // Apply special effects from enemy projectiles
-                        if (bComp.fireChance && Math.random() < bComp.fireChance) {
-                            if (!player.hasComponent('burning')) {
-                                player.addComponent(new BurningComponent(5, 4)); // 5 dps for 4 seconds
-                            }
-                        }
-                        if (bComp.slowChance && Math.random() < bComp.slowChance) {
-                            if (!player.hasComponent('slow')) {
-                                player.addComponent(new SlowComponent(bComp.slowAmount || 0.5, 3)); // 50% slow for 3 seconds
-                            }
-                        }
-
-                        this.destroyEntity(bullet.id);
-
-                        if (pHealth.current <= 0) {
-                            this.triggerGameOver();
-                        }
-                    }
-                }
-            }
-
-            // Player vs Ammo Drop
-            for (const ammo of ammoDrops) {
-                const aTransform = ammo.getComponent<TransformComponent>('transform');
-                const aCollider = ammo.getComponent<ColliderComponent>('collider');
-                const aComp = ammo.getComponent<AmmoDropComponent>('ammoDrop');
-
-                if (!aTransform || !aCollider || !aComp) continue;
-
-                // Use player's physical collider for actual pickup (so it looks like it hits the ship)
-                if (this.checkCollision(pTransform, pCollider, aTransform, aCollider)) {
                     const weapon = player.getComponent<WeaponComponent>('weapon');
-                    if (weapon) {
-                        weapon.reserveAmmo = Math.min(weapon.reserveAmmo + aComp.amount, weapon.maxReserveAmmo);
-                        this.destroyEntity(ammo.id);
+
+                    // Saw Return Logic
+                    if (bComp.isSaw && weapon && weapon.sawState === 'RETURNING') {
+                        if (this.checkCollision(pTransform, pCollider, bTransform, bCollider)) {
+                            // Catch the Saw!
+                            this.destroyEntity(bullet.id);
+                            weapon.sawState = 'READY';
+                            weapon.ammo = weapon.maxAmmo; // Refund ammo
+                            weapon.activeSawId = null;
+                            this.soundManager.playReloadSound();
+                            console.log("Saw Caught!");
+                        }
+                    }
+
+                    // Boomerang Return Logic
+                    if (bComp.isBoomerang && (bComp.boomerangState === 'RETURNING' || bComp.boomerangState === 'HOMING')) {
+                        if (this.checkCollision(pTransform, pCollider, bTransform, bCollider)) {
+                            // Catch the Boomerang!
+                            this.destroyEntity(bullet.id);
+
+                            if (weapon) {
+                                // Only the refundable (primary) boomerang closes the volley transaction
+                                if (bComp.isRefundable) {
+                                    // Decrement active volley count
+                                    weapon.activeVolleys = Math.max(0, weapon.activeVolleys - 1);
+
+                                    // Refund ammo
+                                    weapon.ammo = Math.min(weapon.ammo + 1, weapon.maxAmmo);
+                                    this.soundManager.playReloadSound();
+                                    console.log("Boomerang Caught! Ammo Refunded. Volley Closed.");
+                                } else {
+                                    console.log("Bonus Boomerang Caught.");
+                                }
+                            }
+                        }
+                        // Skip damage check for own saw/boomerang
+                        continue;
+                    }
+
+                    if (bComp.ownerId === 'enemy') {
+                        if (this.checkCollision(pTransform, pCollider, bTransform, bCollider)) {
+                            this.applyDamage(player, bComp.damage, pHealth, pShield);
+
+                            // Apply special effects from enemy projectiles
+                            if (bComp.fireChance && Math.random() < bComp.fireChance) {
+                                if (!player.hasComponent('burning')) {
+                                    player.addComponent(new BurningComponent(5, 4)); // 5 dps for 4 seconds
+                                }
+                            }
+                            if (bComp.slowChance && Math.random() < bComp.slowChance) {
+                                if (!player.hasComponent('slow')) {
+                                    player.addComponent(new SlowComponent(bComp.slowAmount || 0.5, 3)); // 50% slow for 3 seconds
+                                }
+                            }
+
+                            this.destroyEntity(bullet.id);
+
+                            if (pHealth.current <= 0) {
+                                this.triggerGameOver();
+                            }
+                        }
                     }
                 }
-            }
 
-            // Player vs XP Drop
-            for (const xp of xpDrops) {
-                const xTransform = xp.getComponent<TransformComponent>('transform');
-                const xCollider = xp.getComponent<ColliderComponent>('collider');
-                const xComp = xp.getComponent<XPDropComponent>('xpDrop');
+                // Player vs Ammo Drop
+                for (const ammo of ammoDrops) {
+                    const aTransform = ammo.getComponent<TransformComponent>('transform');
+                    const aCollider = ammo.getComponent<ColliderComponent>('collider');
+                    const aComp = ammo.getComponent<AmmoDropComponent>('ammoDrop');
 
-                if (!xTransform || !xCollider || !xComp) continue;
+                    if (!aTransform || !aCollider || !aComp) continue;
 
-                // Use player's physical collider for actual pickup (so it looks like it hits the ship)
-                if (this.checkCollision(pTransform, pCollider, xTransform, xCollider)) {
-                    const xpComp = player.getComponent<ExperienceComponent>('experience');
-                    if (xpComp) {
-                        const leveledUp = xpComp.addXP(xComp.amount);
-                        this.destroyEntity(xp.id);
-                        if (leveledUp) {
-                            console.log("Level Up! New Level:", xpComp.level);
-                            const event = new CustomEvent('levelup', { detail: { level: xpComp.level } });
-                            window.dispatchEvent(event);
+                    // Use player's physical collider for actual pickup (so it looks like it hits the ship)
+                    if (this.checkCollision(pTransform, pCollider, aTransform, aCollider)) {
+                        const weapon = player.getComponent<WeaponComponent>('weapon');
+                        if (weapon) {
+                            weapon.reserveAmmo = Math.min(weapon.reserveAmmo + aComp.amount, weapon.maxReserveAmmo);
+                            this.destroyEntity(ammo.id);
+                        }
+                    }
+                }
+
+                // Player vs XP Drop
+                for (const xp of xpDrops) {
+                    const xTransform = xp.getComponent<TransformComponent>('transform');
+                    const xCollider = xp.getComponent<ColliderComponent>('collider');
+                    const xComp = xp.getComponent<XPDropComponent>('xpDrop');
+
+                    if (!xTransform || !xCollider || !xComp) continue;
+
+                    // Use player's physical collider for actual pickup (so it looks like it hits the ship)
+                    if (this.checkCollision(pTransform, pCollider, xTransform, xCollider)) {
+                        const xpComp = player.getComponent<ExperienceComponent>('experience');
+                        if (xpComp) {
+                            const leveledUp = xpComp.addXP(xComp.amount);
+                            this.destroyEntity(xp.id);
+                            if (leveledUp) {
+                                console.log("Level Up! New Level:", xpComp.level);
+                                const event = new CustomEvent('levelup', { detail: { level: xpComp.level } });
+                                window.dispatchEvent(event);
+                            }
                         }
                     }
                 }
             }
-        }
 
-        // Enemy vs Enemy (Separation)
-        for (let i = 0; i < enemies.length; i++) {
-            for (let j = i + 1; j < enemies.length; j++) {
-                const e1 = enemies[i];
-                const e2 = enemies[j];
+            // Enemy vs Enemy (Separation)
+            for (let i = 0; i < enemies.length; i++) {
+                for (let j = i + 1; j < enemies.length; j++) {
+                    const e1 = enemies[i];
+                    const e2 = enemies[j];
 
-                const t1 = e1.getComponent<TransformComponent>('transform');
-                const c1 = e1.getComponent<ColliderComponent>('collider');
-                const t2 = e2.getComponent<TransformComponent>('transform');
-                const c2 = e2.getComponent<ColliderComponent>('collider');
+                    const t1 = e1.getComponent<TransformComponent>('transform');
+                    const c1 = e1.getComponent<ColliderComponent>('collider');
+                    const t2 = e2.getComponent<TransformComponent>('transform');
+                    const c2 = e2.getComponent<ColliderComponent>('collider');
 
-                if (!t1 || !c1 || !t2 || !c2) continue;
+                    if (!t1 || !c1 || !t2 || !c2) continue;
 
-                const dx = t1.x - t2.x;
-                const dy = t1.y - t2.y;
-                const distance = Math.sqrt(dx * dx + dy * dy);
-                const minDistance = c1.radius + c2.radius;
+                    const dx = t1.x - t2.x;
+                    const dy = t1.y - t2.y;
+                    const distance = Math.sqrt(dx * dx + dy * dy);
+                    const minDistance = c1.radius + c2.radius;
 
-                if (distance < minDistance && distance > 0) {
-                    const overlap = minDistance - distance;
-                    const nx = dx / distance;
-                    const ny = dy / distance;
+                    if (distance < minDistance && distance > 0) {
+                        const overlap = minDistance - distance;
+                        const nx = dx / distance;
+                        const ny = dy / distance;
 
-                    // Push apart
-                    const separationForce = 0.5; // Adjust for stiffness
-                    t1.x += nx * overlap * separationForce;
-                    t1.y += ny * overlap * separationForce;
-                    t2.x -= nx * overlap * separationForce;
-                    t2.y -= ny * overlap * separationForce;
+                        // Push apart
+                        const separationForce = 0.5; // Adjust for stiffness
+                        t1.x += nx * overlap * separationForce;
+                        t1.y += ny * overlap * separationForce;
+                        t2.x -= nx * overlap * separationForce;
+                        t2.y -= ny * overlap * separationForce;
+                    }
                 }
             }
         }
@@ -420,5 +529,58 @@ export class CollisionSystem extends System {
             }
             this.entityManager.removeEntity(entityId);
         }
+    }
+
+    private explode(bullet: Entity, transform: TransformComponent, comp: BulletComponent): void {
+        // 1. Play Sound
+        this.soundManager.playExplosionSound();
+
+        // 2. Visual Effect
+        const graphics = new PIXI.Graphics();
+        graphics.circle(0, 0, comp.explosionRadius);
+        graphics.fill({ color: 0xffa500, alpha: 0.5 }); // Orange semi-transparent
+        graphics.stroke({ width: 2, color: 0xff0000 });
+        graphics.x = transform.x;
+        graphics.y = transform.y;
+        this.worldContainer.addChild(graphics);
+
+        // Animate explosion (fade out)
+        let alpha = 0.8;
+        const fadeInterval = setInterval(() => {
+            alpha -= 0.1;
+            graphics.alpha = alpha;
+            if (alpha <= 0) {
+                clearInterval(fadeInterval);
+                this.worldContainer.removeChild(graphics);
+                graphics.destroy();
+            }
+        }, 50);
+
+        // 3. AOE Damage
+        const enemies = this.entityManager.getAllEntities().filter(e => e.hasComponent('enemy'));
+        for (const enemy of enemies) {
+            const eTransform = enemy.getComponent<TransformComponent>('transform');
+            const eHealth = enemy.getComponent<HealthComponent>('health');
+
+            if (!eTransform || !eHealth) continue;
+
+            const dx = eTransform.x - transform.x;
+            const dy = eTransform.y - transform.y;
+            const dist = Math.sqrt(dx * dx + dy * dy);
+
+            if (dist <= comp.explosionRadius) {
+                // Apply Damage
+                eHealth.current -= comp.damage;
+
+                // Check death
+                if (eHealth.current <= 0) {
+                    this.spawnXPDrop(eTransform.x, eTransform.y, 10); // Default XP
+                    this.destroyEntity(enemy.id);
+                }
+            }
+        }
+
+        // Destroy the bullet itself
+        this.destroyEntity(bullet.id);
     }
 }
