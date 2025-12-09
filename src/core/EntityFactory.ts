@@ -21,6 +21,8 @@ import { HealthBarComponent } from './components/HealthBarComponent';
 import { HydraHeadComponent } from './components/HydraHeadComponent';
 import { UpgradeTreeComponent } from './components/UpgradeTreeComponent';
 import { DroneComponent } from './components/DroneComponent';
+import { BaseStatsComponent } from './components/BaseStatsComponent';
+import { StatModifiersComponent } from './components/StatModifierComponent';
 
 export class EntityFactory {
     private entityManager: IEntityManager;
@@ -61,6 +63,22 @@ export class EntityFactory {
         player.addComponent(new ExperienceComponent());
         player.addComponent(new ShieldComponent(0));
         player.addComponent(new UpgradeTreeComponent());
+
+        // Stats system components
+        player.addComponent(new BaseStatsComponent(
+            config.Weapon.Damage,           // baseDamage
+            config.Weapon.Cooldown,         // baseCooldown
+            config.Weapon.BulletSpeed,      // baseBulletSpeed
+            config.Weapon.MaxAmmo,          // baseMaxAmmo
+            config.Weapon.ReserveAmmo,      // baseMaxReserveAmmo
+            1,                              // baseParallelShots
+            config.Speed,                   // baseMaxSpeed
+            config.Acceleration,            // baseAcceleration
+            config.Health,                  // baseMaxHP
+            0,                              // baseMaxShield
+            100                             // basePickupRadius
+        ));
+        player.addComponent(new StatModifiersComponent());
 
         // Graphics
         const playerContainer = new PIXI.Container();

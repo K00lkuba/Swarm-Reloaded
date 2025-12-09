@@ -31,6 +31,7 @@ import { LootSystem } from './core/systems/LootSystem';
 import { DroneSystem } from './core/systems/DroneSystem';
 import { AbilitySystem } from './core/systems/AbilitySystem';
 import { UIManager } from './core/UIManager';
+import { StatsSystem } from './core/systems/StatsSystem';
 
 console.log('Swarm Reload initializing...');
 
@@ -137,7 +138,9 @@ async function startGame(mode: GameMode) {
     const statusEffectSystem = new StatusEffectSystem(entityManager);
     const droneSystem = new DroneSystem(entityManager);
     const abilitySystem = new AbilitySystem(entityManager, inputManager, renderSystem.getWorldContainer());
+    const statsSystem = new StatsSystem(entityManager);
 
+    entityManager.addSystem(statsSystem); // Run stats first to apply modifiers
     entityManager.addSystem(playerControlSystem);
     entityManager.addSystem(movementSystem);
     entityManager.addSystem(droneSystem);
