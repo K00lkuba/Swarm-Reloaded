@@ -350,11 +350,63 @@ async function startGame(mode: GameMode) {
                         upgradeManager.applyUpgrade(player, upgrade.id);
                         console.log(`Applied upgrade: ${upgrade.name}`);
                         levelUpScreen.style.display = 'none';
+                        document.getElementById('debug-upgrade-list')!.style.display = 'none'; // Hide debug list
                         gameLoop.start();
                     };
 
                     container.appendChild(card);
                 });
+
+                // --- Debug UI Logic ---
+                const debugBtn = document.getElementById('debug-upgrade-btn');
+                const debugList = document.getElementById('debug-upgrade-list');
+
+                if (debugBtn && debugList) {
+                    debugBtn.onclick = () => {
+                        const isHidden = debugList.style.display === 'none';
+                        debugList.style.display = isHidden ? 'block' : 'none';
+
+                        if (isHidden) {
+                            // Populate list
+                            debugList.innerHTML = '';
+                            const allUpgrades = upgradeManager.getAllUpgrades();
+
+                            allUpgrades.forEach(u => {
+                                const canUnlock = upgradeManager.canUnlockUpgrade(player, u);
+                                const item = document.createElement('div');
+                                item.style.padding = '5px';
+                                item.style.borderBottom = '1px solid #444';
+                                item.style.cursor = canUnlock ? 'pointer' : 'not-allowed';
+                                item.style.opacity = canUnlock ? '1' : '0.5';
+                                item.style.display = 'flex';
+                                item.style.justifyContent = 'space-between';
+                                item.style.alignItems = 'center';
+                                item.style.color = '#fff';
+                                item.style.fontFamily = 'Courier New, monospace';
+                                item.style.fontSize = '14px';
+
+                                item.innerHTML = `
+                                    <span>${u.name}</span>
+                                    ${!canUnlock ? '<span style="font-size: 12px;">🔒</span>' : ''}
+                                `;
+
+                                if (canUnlock) {
+                                    item.onmouseover = () => item.style.background = '#444';
+                                    item.onmouseout = () => item.style.background = 'transparent';
+                                    item.onclick = () => {
+                                        upgradeManager.applyUpgrade(player, u.id);
+                                        console.log(`[DEBUG] Applied upgrade: ${u.name}`);
+                                        levelUpScreen.style.display = 'none';
+                                        debugList.style.display = 'none';
+                                        gameLoop.start();
+                                    };
+                                }
+
+                                debugList.appendChild(item);
+                            });
+                        }
+                    };
+                }
 
                 // Show screen and stop loop only if successful
                 levelUpScreen.style.display = 'flex';

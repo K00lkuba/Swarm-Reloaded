@@ -447,58 +447,46 @@ export class UpgradeManager {
         ];
     }
 
+    public getAllUpgrades(): Upgrade[] {
+        return this.upgrades;
+    }
+
+    public canUnlockUpgrade(player: Entity, upgrade: Upgrade): boolean {
+        const tree = player.getComponent<UpgradeTreeComponent>('upgradeTree');
+        if (!tree) return false;
+
+        // Filter if group is locked
+        if (upgrade.group && tree.lockedGroups.has(upgrade.group)) return false;
+        // Filter if already have this specific upgrade
+        if (tree.unlockedUpgrades.has(upgrade.id)) return false;
+
+        // ===== HULL PLATING DEPENDENCIES =====
+        if (upgrade.id === 'hull_plating_2') return tree.unlockedUpgrades.has('hull_plating_1');
+        if (upgrade.id === 'hull_plating_3') return tree.unlockedUpgrades.has('hull_plating_2');
+        if (upgrade.id.startsWith('hull_plating_branch_')) return tree.unlockedUpgrades.has('hull_plating_3');
+
+        // ===== SHIELD GEN DEPENDENCIES =====
+        if (upgrade.id === 'shield_gen_2') return tree.unlockedUpgrades.has('shield_gen_1');
+        if (upgrade.id === 'shield_gen_3') return tree.unlockedUpgrades.has('shield_gen_2');
+        if (upgrade.id.startsWith('shield_gen_branch_')) return tree.unlockedUpgrades.has('shield_gen_3');
+
+        // ===== BOOMERANG DEPENDENCIES =====
+        const weapon = player.getComponent<WeaponComponent>('weapon');
+        if (upgrade.id === 'boomerang_2') {
+            return !!(weapon && weapon.isBoomerang && weapon.boomerangLevel === 1);
+        }
+        if (upgrade.id === 'boomerang_3') {
+            return !!(weapon && weapon.isBoomerang && weapon.boomerangLevel === 2);
+        }
+
+        return true;
+    }
+
     public getRandomUpgrades(count: number, player?: Entity): Upgrade[] {
         let pool = this.upgrades;
 
         if (player) {
-            const tree = player.getComponent<UpgradeTreeComponent>('upgradeTree');
-            if (tree) {
-                pool = pool.filter(u => {
-                    // Filter if group is locked (branches get locked when one is chosen)
-                    if (u.group && tree.lockedGroups.has(u.group)) return false;
-                    // Filter if already have this specific upgrade
-                    if (tree.unlockedUpgrades.has(u.id)) return false;
-
-                    // ===== HULL PLATING DEPENDENCIES =====
-                    // Level 2 requires Level 1
-                    if (u.id === 'hull_plating_2') {
-                        return tree.unlockedUpgrades.has('hull_plating_1');
-                    }
-                    // Level 3 requires Level 2
-                    if (u.id === 'hull_plating_3') {
-                        return tree.unlockedUpgrades.has('hull_plating_2');
-                    }
-                    // Branches require Level 3
-                    if (u.id.startsWith('hull_plating_branch_')) {
-                        return tree.unlockedUpgrades.has('hull_plating_3');
-                    }
-
-                    // ===== SHIELD GEN DEPENDENCIES =====
-                    // Level 2 requires Level 1
-                    if (u.id === 'shield_gen_2') {
-                        return tree.unlockedUpgrades.has('shield_gen_1');
-                    }
-                    // Level 3 requires Level 2
-                    if (u.id === 'shield_gen_3') {
-                        return tree.unlockedUpgrades.has('shield_gen_2');
-                    }
-                    // Branches require Level 3
-                    if (u.id.startsWith('shield_gen_branch_')) {
-                        return tree.unlockedUpgrades.has('shield_gen_3');
-                    }
-
-                    // ===== BOOMERANG DEPENDENCIES =====
-                    const weapon = player.getComponent<WeaponComponent>('weapon');
-                    if (u.id === 'boomerang_2') {
-                        return weapon && weapon.isBoomerang && weapon.boomerangLevel === 1;
-                    }
-                    if (u.id === 'boomerang_3') {
-                        return weapon && weapon.isBoomerang && weapon.boomerangLevel === 2;
-                    }
-
-                    return true;
-                });
-            }
+            pool = pool.filter(u => this.canUnlockUpgrade(player, u));
         }
 
         const shuffled = [...pool].sort(() => 0.5 - Math.random());
