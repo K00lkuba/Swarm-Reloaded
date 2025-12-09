@@ -10,6 +10,7 @@ import { EntityFactory } from '../EntityFactory';
 import { HydraHeadComponent } from '../components/HydraHeadComponent';
 import { GameConfig } from '../GameConfig';
 import { HealthComponent } from '../components/HealthComponent';
+import { StunComponent } from '../components/StunComponent';
 
 export class EnemySystem extends System {
     private entityFactory: EntityFactory;
@@ -35,6 +36,22 @@ export class EnemySystem extends System {
             const enemyComp = enemy.getComponent<EnemyComponent>('enemy');
             const weapon = enemy.getComponent<WeaponComponent>('weapon');
             const childComp = enemy.getComponent<ChildComponent>('child');
+
+            // --- Stun Logic ---
+            const stun = enemy.getComponent<StunComponent>('stun');
+            if (stun) {
+                stun.elapsed += delta / 60;
+                if (stun.elapsed >= stun.duration) {
+                    enemy.removeComponent('stun');
+                } else {
+                    // Stunned enemies: stop movement and skip to next enemy
+                    if (motion) {
+                        motion.velocityX = 0;
+                        motion.velocityY = 0;
+                    }
+                    continue; // Skip movement and shooting logic
+                }
+            }
 
             // --- Hydra Logic ---
             const hydraHead = enemy.getComponent<HydraHeadComponent>('hydraHead');

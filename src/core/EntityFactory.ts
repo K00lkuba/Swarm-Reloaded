@@ -20,6 +20,7 @@ import { ChildComponent } from './components/ChildComponent';
 import { HealthBarComponent } from './components/HealthBarComponent';
 import { HydraHeadComponent } from './components/HydraHeadComponent';
 import { UpgradeTreeComponent } from './components/UpgradeTreeComponent';
+import { DroneComponent } from './components/DroneComponent';
 
 export class EntityFactory {
     private entityManager: IEntityManager;
@@ -206,6 +207,23 @@ export class EntityFactory {
         enemy.addComponent(new SpriteComponent(graphics));
 
         return enemy;
+    }
+
+    public createDrone(ownerId: string, x: number, y: number): Entity {
+        const drone = this.entityManager.createEntity();
+
+        drone.addComponent(new TransformComponent(x, y));
+        drone.addComponent(new MotionComponent(0, 0.9, 300));
+        drone.addComponent(new DroneComponent(ownerId));
+
+        const g = new PIXI.Graphics();
+        g.circle(0, 0, 8);
+        g.fill(0xFFFF00);
+        g.stroke({ width: 2, color: 0x000000 });
+        this.worldContainer.addChild(g);
+        drone.addComponent(new SpriteComponent(g));
+
+        return drone;
     }
 
     public createBoss(x: number, y: number): Entity {

@@ -4,6 +4,7 @@
 
 ## 1. Offense (Weaponry)
 *All upgrades have 3 Levels. At Level 3 (Max), you choose 1 of 3 Branches.*
+*Remember level 2 can't be unlocked till level 1. Level 3 cant be unlocked till level 3. The three branches can't be unlocked till level 3, and only one of the branches can be unlocked, i.e. once one has been unlocked, the others are off limits (for now) *
 
 ### Common (5)
 1.  **Rapid Fire**: Increases fire rate.
@@ -38,14 +39,6 @@
         *   **A: Drum Mag**: +100% Capacity, but +20% Reload Time.
         *   **B: Quick Swap**: Reload Speed +50%.
         *   **C: Bottomless**: 10% chance to not consume ammo when firing.
-5.  **Focus Fire**: Increases accuracy (reduces spread).
-    *   *Level 1*: -20% Spread.
-    *   *Level 2*: -40% Spread.
-    *   *Level 3*: -60% Spread.
-    *   *Branches*:
-        *   **A: Laser Sight**: First shot after reloading is 100% accurate and deals crit.
-        *   **B: Homing Tech**: Bullets have slight homing (10 degrees).
-        *   **C: Headhunter**: +50% Crit Damage.
 
 ### Rare (4)
 1.  **Multishot**: Add extra projectiles.
@@ -57,9 +50,9 @@
         *   **B: 360 Turret**: Extra projectiles rotate around the ship.
         *   **C: Focused**: All projectiles fire in a tight parallel line.
 2.  **Crit Module**: Increases critical hit chance.
-    *   *Level 1*: +5% Crit Chance.
-    *   *Level 2*: +10% Crit Chance.
-    *   *Level 3*: +15% Crit Chance.
+    *   *Level 1*: +15% Crit Chance.
+    *   *Level 2*: +25% Crit Chance.
+    *   *Level 3*: +35% Crit Chance.
     *   *Branches*:
         *   **A: Lethality**: Crits deal 3x damage instead of 2x.
         *   **B: Critical Mass**: Every non-crit shot increases Crit Chance by 5% (resets on crit).
@@ -127,77 +120,77 @@
     *   *Level 3*: +75 HP.
     *   *Branches*:
         *   **A: Reinforced**: +50% Damage Reduction vs Collisions.
-        *   **B: Regen**: Regenerate 1 HP/sec.
-        *   **C: Reactive Armor**: Explode for 50 dmg when taking damage.
-2.  **Shield Gen**: Increases Shield Capacity.
-    *   *Level 1*: +25 Shield.
-    *   *Level 2*: +50 Shield.
-    *   *Level 3*: +75 Shield.
+        *   **B: Tank**: +75 HP
+        *   **C: Reactive Armor**: Explode for 50 dmg when taking damage. change.
+2.  **Shield Gen**: Shield Capacity. After 5 secs of not taking damage, shield regenerates to max value
+    *   *Level 1*: +20 Shield.
+    *   *Level 2*: +40 Shield.
+    *   *Level 3*: +60 Shield.
     *   *Branches*:
-        *   **A: Capacitor**: Shield recharge delay -50%.
-        *   **B: Overshield**: Max Shield +100%, but no regen (must pick up batteries).
+        *   **A: Capacitor**: Shield recharge delay 2 secs.
+        *   **B: Protection**: Shield reduces incoming damage by 30%
         *   **C: EMP**: Shield break releases stun wave.
-3.  **Engine Tune**: Increases Move Speed.
-    *   *Level 1*: +10% Speed.
-    *   *Level 2*: +20% Speed.
-    *   *Level 3*: +30% Speed.
+3.  **Engine Tune**: Increases Move Speed after killing an enemy.
+    *   *Level 1*: +20% Speed.
+    *   *Level 2*: +35% Speed.
+    *   *Level 3*: +50% Speed.
     *   *Branches*:
-        *   **A: Afterburner**: +50% Speed for 2s after killing an enemy.
+        *   **A: Zoomer**: +30% base movement Speed
         *   **B: Agility**: Turn rate +100%.
         *   **C: Ramming**: Deal damage based on speed when hitting enemies.
-4.  **Repulsor Field**: Pushes enemies away.
-    *   *Level 1*: Radius 100. Force 100.
-    *   *Level 2*: Radius 125. Force 150.
-    *   *Level 3*: Radius 150. Force 200.
+4.  **Radiation Field**: Damages enemies in aoe around player.
+    *   *Level 1*: Radius 100. 0.1 dmg every 0.1 secs.
+    *   *Level 2*: Radius 125. 0.2 dmg every 0.1 secs.
+    *   *Level 3*: Radius 150. 0.3 dmg every 0.1 secs.
     *   *Branches*:
-        *   **A: Force**: Knockback force doubled.
-        *   **B: Range**: Radius doubled.
-        *   **C: Damage**: Enemies in range take 10 DPS.
+        *   **A: Radius**: Radius +200%.
+        *   **B: Damage**: Damage +200%.
+        *   **C: Linger**: Effect lingers for 2 secs if enemy leaves zone
 5.  **Evasion Protocol**: Chance to dodge damage.
-    *   *Level 1*: 5% Dodge.
-    *   *Level 2*: 10% Dodge.
-    *   *Level 3*: 15% Dodge.
+    *   *Level 1*: 10% Dodge.
+    *   *Level 2*: 20% Dodge.
+    *   *Level 3*: 30% Dodge.
     *   *Branches*:
-        *   **A: Blur**: +20% Dodge while moving.
-        *   **B: Phase**: Dodging heals 10 HP.
+        *   **A: Ninja**: +20% Dodge while moving.
+        *   **B: Beast**: +20% dodge while stationary
         *   **C: Counter**: Dodging fires a shot at the attacker.
 
 ### Rare (4)
 1.  **Thorns**: Damage attackers.
-    *   *Level 1*: Return 10% Damage.
-    *   *Level 2*: Return 20% Damage.
-    *   *Level 3*: Return 30% Damage.
+    *   *Level 1*: Return 20% Damage.
+    *   *Level 2*: Return 35% Damage.
+    *   *Level 3*: Return 50% Damage.
     *   *Branches*:
         *   **A: Spiked**: Return damage is True Damage (ignores armor).
-        *   **B: Nova**: 10% chance to release explosion when hit.
-        *   **C: Vampire**: Heal for 10% of returned damage.
-2.  **Life Steal**: Heal on kill.
-    *   *Level 1*: 1 HP per kill.
-    *   *Level 2*: 2 HP per kill.
-    *   *Level 3*: 3 HP per kill.
+        *   **B: Nova**: 10% chance to release explosion when hit. Change.
+        *   **C: Vampire**: Heal for 5% of returned damage.
+2.  **Vampiric Rounds**: Lifesteal % of lethal damage.
+    *   *Level 1*: 5% Lifesteal.
+    *   *Level 2*: 10% Lifesteal.
+    *   *Level 3*: 15% Lifesteal.
     *   *Branches*:
-        *   **A: Feast**: Boss kills heal 50 HP.
+        *   **A: Feast**: Boss kills heal 50% Max HP.
         *   **B: Overheal**: Can heal past Max HP (decays over time).
         *   **C: Siphon**: 1% chance to full heal.
 3.  **Emergency Reboot**: Temporary invulnerability when hit.
-    *   *Level 1*: 1s Invuln (60s Cooldown).
-    *   *Level 2*: 1.5s Invuln (50s Cooldown).
-    *   *Level 3*: 2s Invuln (40s Cooldown).
+    *   *Level 1*: 1s Invuln (40s Cooldown).
+    *   *Level 2*: 1.5s Invuln (30s Cooldown).
+    *   *Level 3*: 2s Invuln (20s Cooldown).
     *   *Branches*:
-        *   **A: Shock**: Stuns screen when triggered.
-        *   **B: Repair**: Heals 25% HP when triggered.
-        *   **C: Short Circuit**: Cooldown reduced to 20s.
-4.  **Status Resistance**: Reduce effects like slow and stun.
+        *   **A: Shock**: Stuns screen for 1.5 secs when triggered.
+        *   **B: Repair**: Heal 200% of damage taken when triggered.
+        *   **C: Short Circuit**: Cooldown reduced to 10s.
+4.  **Status Resistance**: Reduce duration of any debuffs like slow and stun.
     *   *Level 1*: 25% Resistance.
     *   *Level 2*: 50% Resistance.
     *   *Level 3*: 75% Resistance.
     *   *Branches*:
-        *   **A: Immunity**: Immune to Slows.
+        *   **A: Immunity**: Immune to Slows. Change.
         *   **B: Cleanse**: Using Ability removes all debuffs.
-        *   **C: Hardened**: +10% Armor for each active debuff.
+        *   **C: Hardened**: +10% Armor for each active debuff. Change.
 
 ### Epic (3)
-1.  **Absorb**: Chance to heal from projectiles.
+1.  **Absorb**: Chance to heal from projectiles. Change
     *   *Level 1*: 5% Chance.
     *   *Level 2*: 10% Chance.
     *   *Level 3*: 15% Chance.
@@ -212,7 +205,7 @@
     *   *Branches*:
         *   **A: Mirror Force**: Reflected projectiles deal 200% damage.
         *   **B: Aegis**: Frontal hits have +20% reflect chance.
-        *   **C: Ping Pong**: Projectiles bounce between enemies.
+        *   **C: Ping Pong**: Projectiles bounce between enemies. Change
 
 ### Legendary (2)
 1.  **Intangibility**: Phase through enemies/bullets periodically.

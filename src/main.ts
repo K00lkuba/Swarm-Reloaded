@@ -28,6 +28,8 @@ import { CollisionSystem } from './core/systems/CollisionSystem';
 import { BackgroundSystem } from './core/systems/BackgroundSystem';
 import { ShieldSystem } from './core/systems/ShieldSystem';
 import { LootSystem } from './core/systems/LootSystem';
+import { DroneSystem } from './core/systems/DroneSystem';
+import { AbilitySystem } from './core/systems/AbilitySystem';
 
 console.log('Swarm Reload initializing...');
 
@@ -39,7 +41,7 @@ const app = new PIXI.Application();
 const entityManager = new EntityManager();
 const inputManager = new InputManager();
 const gameLoop = new GameLoop(app);
-const upgradeManager = new UpgradeManager();
+let upgradeManager: UpgradeManager;
 
 // Entity factory reference for demo mode
 let entityFactory: EntityFactory | null = null;
@@ -118,6 +120,7 @@ async function startGame(mode: GameMode) {
     const soundManager = new SoundManager();
     const renderSystem = new RenderSystem(entityManager, app);
     entityFactory = new EntityFactory(entityManager, renderSystem.getWorldContainer(), app);
+    upgradeManager = new UpgradeManager(entityFactory);
 
     const cameraSystem = new CameraSystem(entityManager, renderSystem.getWorldContainer(), app, inputManager);
     const movementSystem = new MovementSystem(entityManager);
@@ -131,9 +134,13 @@ async function startGame(mode: GameMode) {
     const lootSystem = new LootSystem(entityManager);
     const { StatusEffectSystem } = await import('./core/systems/StatusEffectSystem');
     const statusEffectSystem = new StatusEffectSystem(entityManager);
+    const droneSystem = new DroneSystem(entityManager);
+    const abilitySystem = new AbilitySystem(entityManager, inputManager, renderSystem.getWorldContainer());
 
     entityManager.addSystem(playerControlSystem);
     entityManager.addSystem(movementSystem);
+    entityManager.addSystem(droneSystem);
+    entityManager.addSystem(abilitySystem);
     entityManager.addSystem(spriteSystem);
     entityManager.addSystem(enemySystem);
     // Only add wave system in normal game mode (not demo)

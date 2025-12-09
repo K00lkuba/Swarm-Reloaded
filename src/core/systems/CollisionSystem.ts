@@ -17,6 +17,7 @@ import { HydraHeadComponent } from '../components/HydraHeadComponent';
 import { ChildComponent } from '../components/ChildComponent';
 import { BurningComponent } from '../components/BurningComponent';
 import { SlowComponent } from '../components/SlowComponent';
+import { StunComponent } from '../components/StunComponent';
 import * as PIXI from 'pixi.js';
 import { SoundManager } from '../SoundManager';
 import { Entity } from '../ecs/Entity';
@@ -280,7 +281,7 @@ export class CollisionSystem extends System {
 
                     // Contact damage: both take damage every 0.1 seconds
                     if (canDealContactDamage) {
-                        this.applyDamage(player, this.CONTACT_DAMAGE, pHealth, pShield);
+                        this.applyDamage(player, this.CONTACT_DAMAGE, pHealth, pShield, true); // isCollisionDamage = true
 
                         // Damage enemy if it has health
                         if (eHealth) {
@@ -348,28 +349,29 @@ export class CollisionSystem extends System {
                         // Skip damage check for own saw/boomerang
                         continue;
                     }
+                }
 
-                    if (bComp.ownerId === 'enemy') {
-                        if (this.checkCollision(pTransform, pCollider, bTransform, bCollider)) {
-                            this.applyDamage(player, bComp.damage, pHealth, pShield);
+                // Enemy Bullet vs Player - THIS WAS INCORRECTLY NESTED BEFORE!
+                if (bComp.ownerId === 'enemy') {
+                    if (this.checkCollision(pTransform, pCollider, bTransform, bCollider)) {
+                        this.applyDamage(player, bComp.damage, pHealth, pShield, false); // Projectile damage
 
-                            // Apply special effects from enemy projectiles
-                            if (bComp.fireChance && Math.random() < bComp.fireChance) {
-                                if (!player.hasComponent('burning')) {
-                                    player.addComponent(new BurningComponent(5, 4)); // 5 dps for 4 seconds
-                                }
+                        // Apply special effects from enemy projectiles
+                        if (bComp.fireChance && Math.random() < bComp.fireChance) {
+                            if (!player.hasComponent('burning')) {
+                                player.addComponent(new BurningComponent(5, 4)); // 5 dps for 4 seconds
                             }
-                            if (bComp.slowChance && Math.random() < bComp.slowChance) {
-                                if (!player.hasComponent('slow')) {
-                                    player.addComponent(new SlowComponent(bComp.slowAmount || 0.5, 3)); // 50% slow for 3 seconds
-                                }
+                        }
+                        if (bComp.slowChance && Math.random() < bComp.slowChance) {
+                            if (!player.hasComponent('slow')) {
+                                player.addComponent(new SlowComponent(bComp.slowAmount || 0.5, 3)); // 50% slow for 3 seconds
                             }
+                        }
 
-                            this.destroyEntity(bullet.id);
+                        this.destroyEntity(bullet.id);
 
-                            if (pHealth.current <= 0) {
-                                this.triggerGameOver();
-                            }
+                        if (pHealth.current <= 0) {
+                            this.triggerGameOver();
                         }
                     }
                 }
@@ -451,26 +453,51 @@ export class CollisionSystem extends System {
         }
     }
 
-    private applyDamage(_entity: any, damage: number, health: HealthComponent, shield?: ShieldComponent): void {
+    private applyDamage(entity: Entity, damage: number, health: HealthComponent, shield?: ShieldComponent, isCollisionDamage: boolean = false): void {
         // Invulnerability check
         if (health.invulnerable) return;
+
+        // Hull Plating Branch A: Reinforced - Collision damage reduction
+        if (isCollisionDamage && health.collisionDamageReduction > 0) {
+            damage = damage * (1 - health.collisionDamageReduction);
+        }
 
         // Play damage sound
         this.soundManager.playDamageSound();
 
+        // Track if shield broke this hit (for EMP)
+        let shieldBrokeThisHit = false;
+
         if (shield && shield.current > 0) {
             shield.lastHitTime = Date.now() / 1000;
+
+            // Shield Gen Branch B: Protection - Shield damage reduction
+            if (shield.damageReduction > 0) {
+                damage = damage * (1 - shield.damageReduction);
+            }
+
             if (shield.current >= damage) {
                 shield.current -= damage;
                 damage = 0;
             } else {
                 damage -= shield.current;
                 shield.current = 0;
+                shieldBrokeThisHit = true;
             }
+        }
+
+        // Shield Gen Branch C: EMP - Stun wave on shield break
+        if (shieldBrokeThisHit && shield && shield.empOnBreak) {
+            this.triggerEMPWave(entity, shield.empRadius, shield.empStunDuration);
         }
 
         if (damage > 0) {
             health.current -= damage;
+
+            // Hull Plating Branch C: Reactive Armor - Explode when taking damage
+            if (health.reactiveArmor && health.reactiveArmorDamage > 0) {
+                this.triggerReactiveArmor(entity, health.reactiveArmorDamage);
+            }
         }
     }
 
@@ -582,5 +609,127 @@ export class CollisionSystem extends System {
 
         // Destroy the bullet itself
         this.destroyEntity(bullet.id);
+    }
+
+    /**
+     * Shield Gen Branch C: EMP Wave
+     * Stuns all enemies within radius when shield breaks
+     */
+    private triggerEMPWave(entity: Entity, radius: number, stunDuration: number): void {
+        const transform = entity.getComponent<TransformComponent>('transform');
+        if (!transform) return;
+
+        // Visual effect - electric blue pulse
+        const graphics = new PIXI.Graphics();
+        graphics.circle(0, 0, radius);
+        graphics.fill({ color: 0x00FFFF, alpha: 0.3 });
+        graphics.stroke({ width: 3, color: 0x00FFFF });
+        graphics.x = transform.x;
+        graphics.y = transform.y;
+        this.worldContainer.addChild(graphics);
+
+        // Animate pulse (expand and fade)
+        let scale = 0.1;
+        const expandInterval = setInterval(() => {
+            scale += 0.15;
+            graphics.scale.set(scale);
+            graphics.alpha = Math.max(0, 1 - scale);
+            if (scale >= 1.5) {
+                clearInterval(expandInterval);
+                this.worldContainer.removeChild(graphics);
+                graphics.destroy();
+            }
+        }, 30);
+
+        // Stun all enemies in radius
+        const enemies = this.entityManager.getAllEntities().filter(e => e.hasComponent('enemy'));
+        for (const enemy of enemies) {
+            const eTransform = enemy.getComponent<TransformComponent>('transform');
+            if (!eTransform) continue;
+
+            const dx = eTransform.x - transform.x;
+            const dy = eTransform.y - transform.y;
+            const dist = Math.sqrt(dx * dx + dy * dy);
+
+            if (dist <= radius) {
+                // Apply stun (remove existing and reapply)
+                if (enemy.hasComponent('stun')) {
+                    enemy.removeComponent('stun');
+                }
+                enemy.addComponent(new StunComponent(stunDuration));
+
+                // Visual feedback - flash blue
+                const sprite = enemy.getComponent<SpriteComponent>('sprite');
+                if (sprite) {
+                    sprite.sprite.tint = 0x00FFFF;
+                    setTimeout(() => {
+                        if (sprite && sprite.sprite) sprite.sprite.tint = 0xffffff;
+                    }, 200);
+                }
+            }
+        }
+    }
+
+    /**
+     * Hull Plating Branch C: Reactive Armor
+     * Deals damage to all nearby enemies when player takes damage
+     */
+    private triggerReactiveArmor(entity: Entity, damage: number): void {
+        const transform = entity.getComponent<TransformComponent>('transform');
+        if (!transform) return;
+
+        const REACTIVE_RADIUS = 100; // Fixed explosion radius
+
+        // Visual effect - orange explosion
+        const graphics = new PIXI.Graphics();
+        graphics.circle(0, 0, REACTIVE_RADIUS);
+        graphics.fill({ color: 0xFF6600, alpha: 0.4 });
+        graphics.stroke({ width: 2, color: 0xFF0000 });
+        graphics.x = transform.x;
+        graphics.y = transform.y;
+        this.worldContainer.addChild(graphics);
+
+        // Animate explosion (quick fade)
+        let alpha = 0.6;
+        const fadeInterval = setInterval(() => {
+            alpha -= 0.15;
+            graphics.alpha = alpha;
+            if (alpha <= 0) {
+                clearInterval(fadeInterval);
+                this.worldContainer.removeChild(graphics);
+                graphics.destroy();
+            }
+        }, 40);
+
+        // Damage all enemies in radius
+        const enemies = this.entityManager.getAllEntities().filter(e => e.hasComponent('enemy'));
+        for (const enemy of enemies) {
+            const eTransform = enemy.getComponent<TransformComponent>('transform');
+            const eHealth = enemy.getComponent<HealthComponent>('health');
+            if (!eTransform || !eHealth) continue;
+
+            const dx = eTransform.x - transform.x;
+            const dy = eTransform.y - transform.y;
+            const dist = Math.sqrt(dx * dx + dy * dy);
+
+            if (dist <= REACTIVE_RADIUS) {
+                eHealth.current -= damage;
+
+                // Visual feedback - flash red
+                const sprite = enemy.getComponent<SpriteComponent>('sprite');
+                if (sprite) {
+                    sprite.sprite.tint = 0xFF0000;
+                    setTimeout(() => {
+                        if (sprite && sprite.sprite) sprite.sprite.tint = 0xffffff;
+                    }, 100);
+                }
+
+                // Check death
+                if (eHealth.current <= 0) {
+                    this.spawnXPDrop(eTransform.x, eTransform.y, 10);
+                    this.destroyEntity(enemy.id);
+                }
+            }
+        }
     }
 }
