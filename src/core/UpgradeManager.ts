@@ -14,7 +14,9 @@ export interface Upgrade {
     name: string;
     description: string;
     rarity: 'common' | 'rare' | 'epic' | 'legendary';
-    group?: string; // e.g., 'weapon_mutation'
+    category?: 'offense' | 'defense' | 'utility' | 'ability' | 'construct' | 'cursed';
+    group?: string; // Mutually exclusive group (e.g., 'weapon_mutation', 'hull_plating_branch')
+    requires?: string; // ID of required upgrade (e.g., 'hull_plating_1' for hull_plating_2)
     apply: (entity: Entity, factory: EntityFactory) => void;
 }
 
@@ -120,7 +122,8 @@ export class UpgradeManager {
                 name: 'Hull Plating II',
                 description: '+25 Max HP',
                 rarity: 'common',
-                // No group - levels don't lock each other, only branches do
+                category: 'defense',
+                requires: 'hull_plating_1',
                 apply: (entity: Entity) => {
                     const health = entity.getComponent<HealthComponent>('health');
                     if (health) {
@@ -135,7 +138,8 @@ export class UpgradeManager {
                 name: 'Hull Plating III',
                 description: '+25 Max HP',
                 rarity: 'common',
-                // No group - levels don't lock each other, only branches do
+                category: 'defense',
+                requires: 'hull_plating_2',
                 apply: (entity: Entity) => {
                     const health = entity.getComponent<HealthComponent>('health');
                     if (health) {
@@ -150,7 +154,9 @@ export class UpgradeManager {
                 name: 'Reinforced Hull',
                 description: '+50% Damage Reduction vs Collisions',
                 rarity: 'common',
+                category: 'defense',
                 group: 'hull_plating_branch',
+                requires: 'hull_plating_3',
                 apply: (entity: Entity) => {
                     const health = entity.getComponent<HealthComponent>('health');
                     if (health) {
@@ -164,7 +170,9 @@ export class UpgradeManager {
                 name: 'Tank',
                 description: '+75 Max HP',
                 rarity: 'common',
+                category: 'defense',
                 group: 'hull_plating_branch',
+                requires: 'hull_plating_3',
                 apply: (entity: Entity) => {
                     const health = entity.getComponent<HealthComponent>('health');
                     if (health) {
@@ -179,7 +187,9 @@ export class UpgradeManager {
                 name: 'Reactive Armor',
                 description: 'Explode for 50 damage when hit',
                 rarity: 'common',
+                category: 'defense',
                 group: 'hull_plating_branch',
+                requires: 'hull_plating_3',
                 apply: (entity: Entity) => {
                     const health = entity.getComponent<HealthComponent>('health');
                     if (health) {
@@ -213,7 +223,8 @@ export class UpgradeManager {
                 name: 'Shield Gen II',
                 description: '+20 Shield',
                 rarity: 'common',
-                // No group - levels don't lock each other, only branches do
+                category: 'defense',
+                requires: 'shield_gen_1',
                 apply: (entity: Entity) => {
                     const shield = entity.getComponent<ShieldComponent>('shield');
                     if (shield) {
@@ -228,7 +239,8 @@ export class UpgradeManager {
                 name: 'Shield Gen III',
                 description: '+20 Shield',
                 rarity: 'common',
-                // No group - levels don't lock each other, only branches do
+                category: 'defense',
+                requires: 'shield_gen_2',
                 apply: (entity: Entity) => {
                     const shield = entity.getComponent<ShieldComponent>('shield');
                     if (shield) {
@@ -243,7 +255,9 @@ export class UpgradeManager {
                 name: 'Capacitor',
                 description: 'Shield recharge delay reduced to 2s',
                 rarity: 'common',
+                category: 'defense',
                 group: 'shield_gen_branch',
+                requires: 'shield_gen_3',
                 apply: (entity: Entity) => {
                     const shield = entity.getComponent<ShieldComponent>('shield');
                     if (shield) {
@@ -257,7 +271,9 @@ export class UpgradeManager {
                 name: 'Protection',
                 description: 'Shield reduces incoming damage by 30%',
                 rarity: 'common',
+                category: 'defense',
                 group: 'shield_gen_branch',
+                requires: 'shield_gen_3',
                 apply: (entity: Entity) => {
                     const shield = entity.getComponent<ShieldComponent>('shield');
                     if (shield) {
@@ -271,7 +287,9 @@ export class UpgradeManager {
                 name: 'EMP Shield',
                 description: 'Shield break releases stun wave',
                 rarity: 'common',
+                category: 'defense',
                 group: 'shield_gen_branch',
+                requires: 'shield_gen_3',
                 apply: (entity: Entity) => {
                     const shield = entity.getComponent<ShieldComponent>('shield');
                     if (shield) {
@@ -460,17 +478,12 @@ export class UpgradeManager {
         // Filter if already have this specific upgrade
         if (tree.unlockedUpgrades.has(upgrade.id)) return false;
 
-        // ===== HULL PLATING DEPENDENCIES =====
-        if (upgrade.id === 'hull_plating_2') return tree.unlockedUpgrades.has('hull_plating_1');
-        if (upgrade.id === 'hull_plating_3') return tree.unlockedUpgrades.has('hull_plating_2');
-        if (upgrade.id.startsWith('hull_plating_branch_')) return tree.unlockedUpgrades.has('hull_plating_3');
+        // Check dependency via requires field
+        if (upgrade.requires && !tree.unlockedUpgrades.has(upgrade.requires)) {
+            return false;
+        }
 
-        // ===== SHIELD GEN DEPENDENCIES =====
-        if (upgrade.id === 'shield_gen_2') return tree.unlockedUpgrades.has('shield_gen_1');
-        if (upgrade.id === 'shield_gen_3') return tree.unlockedUpgrades.has('shield_gen_2');
-        if (upgrade.id.startsWith('shield_gen_branch_')) return tree.unlockedUpgrades.has('shield_gen_3');
-
-        // ===== BOOMERANG DEPENDENCIES =====
+        // ===== BOOMERANG DEPENDENCIES (component-based) =====
         const weapon = player.getComponent<WeaponComponent>('weapon');
         if (upgrade.id === 'boomerang_2') {
             return !!(weapon && weapon.isBoomerang && weapon.boomerangLevel === 1);
