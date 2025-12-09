@@ -360,6 +360,7 @@ async function startGame(mode: GameMode) {
                 // --- Debug UI Logic ---
                 const debugBtn = document.getElementById('debug-upgrade-btn');
                 const debugList = document.getElementById('debug-upgrade-list');
+                const tooltip = document.getElementById('debug-tooltip');
 
                 if (debugBtn && debugList) {
                     debugBtn.onclick = () => {
@@ -390,14 +391,39 @@ async function startGame(mode: GameMode) {
                                     ${!canUnlock ? '<span style="font-size: 12px;">🔒</span>' : ''}
                                 `;
 
+                                // Tooltip & Highlight Logic
+                                item.onmouseenter = () => {
+                                    if (canUnlock) item.style.background = '#444';
+                                    if (tooltip) {
+                                        tooltip.style.display = 'block';
+                                        tooltip.innerHTML = `
+                                            <div style="color: #00ffff; font-weight: bold; margin-bottom: 2px;">${u.name}</div>
+                                            <div style="color: #ccc; margin-bottom: 4px;">${u.description}</div>
+                                            <div style="color: #888; font-size: 10px;">${u.rarity.toUpperCase()}</div>
+                                            ${!canUnlock ? '<div style="color: #ff4444; font-size: 10px; margin-top: 2px;">[LOCKED]</div>' : ''}
+                                        `;
+                                    }
+                                };
+
+                                item.onmousemove = (e) => {
+                                    if (tooltip) {
+                                        tooltip.style.left = (e.clientX + 15) + 'px';
+                                        tooltip.style.top = (e.clientY + 10) + 'px';
+                                    }
+                                };
+
+                                item.onmouseleave = () => {
+                                    if (canUnlock) item.style.background = 'transparent';
+                                    if (tooltip) tooltip.style.display = 'none';
+                                };
+
                                 if (canUnlock) {
-                                    item.onmouseover = () => item.style.background = '#444';
-                                    item.onmouseout = () => item.style.background = 'transparent';
                                     item.onclick = () => {
                                         upgradeManager.applyUpgrade(player, u.id);
                                         console.log(`[DEBUG] Applied upgrade: ${u.name}`);
                                         levelUpScreen.style.display = 'none';
                                         debugList.style.display = 'none';
+                                        if (tooltip) tooltip.style.display = 'none';
                                         gameLoop.start();
                                     };
                                 }
@@ -502,6 +528,7 @@ async function startGame(mode: GameMode) {
                 }
             }
         }
+
 
         // Demo Room Controls (number keys)
         if (currentMode === 'demo' && entityFactory) {
