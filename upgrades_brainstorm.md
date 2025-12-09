@@ -7,14 +7,14 @@
 *Remember level 2 can't be unlocked till level 1. Level 3 cant be unlocked till level 3. The three branches can't be unlocked till level 3, and only one of the branches can be unlocked, i.e. once one has been unlocked, the others are off limits (for now) *
 
 ### Common (5)
-1.  **Rapid Fire**: Increases fire rate.
-    *   *Level 1*: +10% Fire Rate.
-    *   *Level 2*: +20% Fire Rate.
-    *   *Level 3*: +30% Fire Rate.
+1.  **Rapid Fire**: Increases fire rate and projectile speed.
+    *   *Level 1*: +15% 
+    *   *Level 2*: +30% 
+    *   *Level 3*: +45% 
     *   *Branches*:
-        *   **A: Gatling**: +2% Fire Rate every second you hold fire (Max +50%).
-        *   **B: Spool Up**: First 10 shots have +100% Fire Rate.
-        *   **C: Cooling**: Reload speed +50%.
+        *   **A: Railgun**: Bullets become instant hitscan (no travel time) witha small laser projectile.
+        *   **B: Sniper**: +1% Damage for every 10 units traveled.
+        *   **C: Pierce**: Bullets pierce 1 enemy.
 2.  **High Caliber**: Increases bullet damage.
     *   *Level 1*: +10% Damage.
     *   *Level 2*: +20% Damage.
@@ -23,22 +23,14 @@
         *   **A: Heavy Slug**: +50% Damage, but -10% Fire Rate.
         *   **B: Stopping Power**: Bullets knock enemies back.
         *   **C: Shield Breaker**: +200% Damage vs Shields.
-3.  **Velocity Coil**: Increases projectile speed.
-    *   *Level 1*: +20% Bullet Speed.
-    *   *Level 2*: +40% Bullet Speed.
-    *   *Level 3*: +60% Bullet Speed.
-    *   *Branches*:
-        *   **A: Railgun**: Bullets become instant hitscan (no travel time).
-        *   **B: Sniper**: +1% Damage for every 10 units traveled.
-        *   **C: Pierce**: Bullets pierce 1 enemy.
-4.  **Extended Mag**: Increases ammo capacity.
+3.  **Extended Mag**: Increases ammo capacity.
     *   *Level 1*: +20% Capacity.
     *   *Level 2*: +40% Capacity.
     *   *Level 3*: +60% Capacity.
     *   *Branches*:
         *   **A: Drum Mag**: +100% Capacity, but +20% Reload Time.
         *   **B: Quick Swap**: Reload Speed +50%.
-        *   **C: Bottomless**: 10% chance to not consume ammo when firing.
+        *   **C: Bottomless**: 25% chance to not consume ammo when firing.
 
 ### Rare (4)
 1.  **Multishot**: Add extra projectiles.
